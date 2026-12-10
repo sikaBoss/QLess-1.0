@@ -2404,185 +2404,189 @@ onAuthStateChanged(auth, async function (user) {
       }
     }
 
-   // ==========================================
-// AUTOMATIC TICKET GENERATION
-// ==========================================
+    // ==========================================
+    // AUTOMATIC TICKET GENERATION
+    // ==========================================
 
-const generateTicketsButton = document.getElementById("generateTicketsBtn");
+    const generateTicketsButton = document.getElementById("generateTicketsBtn");
 
-if (generateTicketsButton) {
-  generateTicketsButton.addEventListener("click", async function () {
-    const message = document.getElementById("ticketGenerationMessage");
+    if (generateTicketsButton) {
+      generateTicketsButton.addEventListener("click", async function () {
+        const message = document.getElementById("ticketGenerationMessage");
 
-    message.textContent =
-      "Tickets are generated automatically after customer registration. Please refresh the dashboard shortly.";
+        message.textContent =
+          "Tickets are generated automatically after customer registration. Please refresh the dashboard shortly.";
 
-    await loadAnalyticsData();
-  });
-}
-
-// ==========================================
-// GET REGISTRATIONS FOR A PROMOTION
-// ==========================================
-
-async function getPromotionRegistrations(sellerId, promotionId) {
-  try {
-    const registrationsRef = collection(db, "registrations");
-
-    const q = query(
-      registrationsRef,
-      where("promotionId", "==", promotionId),
-      where("sellerId", "==", sellerId),
-      orderBy("registeredAt", "asc"),
-    );
-
-    const snapshot = await getDocs(q);
-
-    const registrations = [];
-
-    snapshot.forEach(function (docSnapshot) {
-      registrations.push({
-        id: docSnapshot.id,
-        ...docSnapshot.data(),
+        await loadAnalyticsData();
       });
-    });
-
-    return registrations;
-  } catch (error) {
-    console.error("Could not retrieve promotion registrations:", error);
-
-    throw error;
-  }
-}
-
-// ==========================================
-// RESERVE A UNIQUE TICKET NUMBER
-// ==========================================
-
-async function saveUniqueTicket(
-  sellerId,
-  promotionId,
-  registrationId,
-  ticketData,
-) {
-  const ticketsRef = collection(
-    db,
-    "sellers",
-    sellerId,
-    "promotions",
-    promotionId,
-    "tickets",
-  );
-
-  const ticketAssignmentRef = doc(
-    db,
-    "sellers",
-    sellerId,
-    "promotions",
-    promotionId,
-    "ticketAssignments",
-    registrationId,
-  );
-
-  for (let attempt = 0; attempt < 20; attempt++) {
-    const ticketNumber = generateTicketNumber();
-
-    const ticketRef = doc(ticketsRef, ticketNumber);
-
-    const result = await runTransaction(db, async function (transaction) {
-      // CHECK WHETHER THIS CUSTOMER ALREADY HAS A TICKET
-
-      const assignmentSnap = await transaction.get(ticketAssignmentRef);
-
-      if (assignmentSnap.exists()) {
-        return {
-          saved: false,
-          alreadyAssigned: true,
-          ticketNumber: assignmentSnap.data().ticketNumber,
-        };
-      }
-
-      // CHECK WHETHER THE GENERATED TICKET NUMBER IS TAKEN
-
-      const ticketSnap = await transaction.get(ticketRef);
-
-      if (ticketSnap.exists()) {
-        return {
-          saved: false,
-          alreadyAssigned: false,
-        };
-      }
-
-      // SAVE THE TICKET
-
-      transaction.set(ticketRef, {
-        ...ticketData,
-        registrationId: registrationId,
-        ticketNumber: ticketNumber,
-      });
-
-      // SAVE THE CUSTOMER'S PERMANENT ASSIGNMENT
-
-      transaction.set(ticketAssignmentRef, {
-        registrationId: registrationId,
-        customerId: ticketData.customerId,
-        ticketNumber: ticketNumber,
-        branchId: ticketData.branchId,
-        groupNumber: ticketData.groupNumber,
-        createdAt: serverTimestamp(),
-      });
-
-      return {
-        saved: true,
-        alreadyAssigned: false,
-        ticketNumber: ticketNumber,
-      };
-    });
-
-    if (result.alreadyAssigned) {
-      return result;
     }
 
-    if (result.saved) {
-      return result;
+    // ==========================================
+    // GET REGISTRATIONS FOR A PROMOTION
+    // ==========================================
+
+    async function getPromotionRegistrations(sellerId, promotionId) {
+      try {
+        const registrationsRef = collection(db, "registrations");
+
+        const q = query(
+          registrationsRef,
+          where("promotionId", "==", promotionId),
+          where("sellerId", "==", sellerId),
+          orderBy("registeredAt", "asc"),
+        );
+
+        const snapshot = await getDocs(q);
+
+        const registrations = [];
+
+        snapshot.forEach(function (docSnapshot) {
+          registrations.push({
+            id: docSnapshot.id,
+            ...docSnapshot.data(),
+          });
+        });
+
+        return registrations;
+      } catch (error) {
+        console.error("Could not retrieve promotion registrations:", error);
+
+        throw error;
+      }
     }
-  }
 
-  throw new Error(
-    "Could not generate a unique ticket number after 20 attempts.",
-  );
-}
+    // ==========================================
+    // RESERVE A UNIQUE TICKET NUMBER
+    // ==========================================
 
-// ==========================================
-// LOAD PROMOTIONS FOR TICKET GENERATION
-// ==========================================
+    async function saveUniqueTicket(
+      sellerId,
+      promotionId,
+      registrationId,
+      ticketData,
+    ) {
+      const ticketsRef = collection(
+        db,
+        "sellers",
+        sellerId,
+        "promotions",
+        promotionId,
+        "tickets",
+      );
 
-async function loadTicketPromotionOptions(sellerId) {
-  const select = document.getElementById("ticketPromotionSelect");
+      const ticketAssignmentRef = doc(
+        db,
+        "sellers",
+        sellerId,
+        "promotions",
+        promotionId,
+        "ticketAssignments",
+        registrationId,
+      );
 
-  select.innerHTML = '<option value="">Select a promotion</option>';
+      for (let attempt = 0; attempt < 20; attempt++) {
+        const ticketNumber = generateTicketNumber();
 
-  try {
-    const promotionsRef = collection(db, "sellers", sellerId, "promotions");
+        const ticketRef = doc(ticketsRef, ticketNumber);
 
-    const snapshot = await getDocs(promotionsRef);
+        const result = await runTransaction(db, async function (transaction) {
+          // CHECK WHETHER THIS CUSTOMER ALREADY HAS A TICKET
 
-    snapshot.forEach(function (promotionDoc) {
-      const promotion = promotionDoc.data();
+          const assignmentSnap = await transaction.get(ticketAssignmentRef);
 
-      const option = document.createElement("option");
+          if (assignmentSnap.exists()) {
+            return {
+              saved: false,
+              alreadyAssigned: true,
+              ticketNumber: assignmentSnap.data().ticketNumber,
+            };
+          }
 
-      option.value = promotionDoc.id;
+          // CHECK WHETHER THE GENERATED TICKET NUMBER IS TAKEN
 
-      option.textContent =
-        promotion.promotionName + " (" + promotion.promoID + ")";
+          const ticketSnap = await transaction.get(ticketRef);
 
-      select.appendChild(option);
-    });
+          if (ticketSnap.exists()) {
+            return {
+              saved: false,
+              alreadyAssigned: false,
+            };
+          }
+
+          // SAVE THE TICKET
+
+          transaction.set(ticketRef, {
+            ...ticketData,
+            registrationId: registrationId,
+            ticketNumber: ticketNumber,
+          });
+
+          // SAVE THE CUSTOMER'S PERMANENT ASSIGNMENT
+
+          transaction.set(ticketAssignmentRef, {
+            registrationId: registrationId,
+            customerId: ticketData.customerId,
+            ticketNumber: ticketNumber,
+            branchId: ticketData.branchId,
+            groupNumber: ticketData.groupNumber,
+            createdAt: serverTimestamp(),
+          });
+
+          return {
+            saved: true,
+            alreadyAssigned: false,
+            ticketNumber: ticketNumber,
+          };
+        });
+
+        if (result.alreadyAssigned) {
+          return result;
+        }
+
+        if (result.saved) {
+          return result;
+        }
+      }
+
+      throw new Error(
+        "Could not generate a unique ticket number after 20 attempts.",
+      );
+    }
+
+    // ==========================================
+    // LOAD PROMOTIONS FOR TICKET GENERATION
+    // ==========================================
+
+    async function loadTicketPromotionOptions(sellerId) {
+      const select = document.getElementById("ticketPromotionSelect");
+
+      select.innerHTML = '<option value="">Select a promotion</option>';
+
+      try {
+        const promotionsRef = collection(db, "sellers", sellerId, "promotions");
+
+        const snapshot = await getDocs(promotionsRef);
+
+        snapshot.forEach(function (promotionDoc) {
+          const promotion = promotionDoc.data();
+
+          const option = document.createElement("option");
+
+          option.value = promotionDoc.id;
+
+          option.textContent =
+            promotion.promotionName + " (" + promotion.promoID + ")";
+
+          select.appendChild(option);
+        });
+      } catch (error) {
+        console.error("Could not load promotions:", error);
+
+        document.getElementById("ticketGenerationMessage").textContent =
+          "Could not load promotions.";
+      }
+    }
   } catch (error) {
-    console.error("Could not load promotions:", error);
-
-    document.getElementById("ticketGenerationMessage").textContent =
-      "Could not load promotions.";
+    console.error("Seller dashboard initialization error:", error);
   }
-}
+});
