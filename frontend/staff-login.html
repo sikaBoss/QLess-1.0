@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Staff Login | QLess</title>
+
+    <link rel="stylesheet" href="staff-login.css" />
+  </head>
+  <body>
+    <main class="login-container">
+      <div class="login-header">
+        <h1>QLess</h1>
+        <p>Staff Sign In</p>
+      </div>
+
+      <form id="staffLoginForm">
+        <div class="form-group">
+          <label for="staffEmail">Email Address</label>
+          <input
+            type="email"
+            id="staffEmail"
+            placeholder="Enter your email"
+            autocomplete="username"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="staffPassword">Password</label>
+
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="staffPassword"
+              placeholder="Enter your password"
+              autocomplete="current-password"
+              required
+            />
+
+            <button
+              type="button"
+              class="toggle-password"
+              id="toggleStaffPassword"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <button type="submit" id="loginBtn">Sign In</button>
+
+        <p id="loginMessage" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="login-footer">
+        Don't have an account?
+        <a href="staff-register.html">Contact your seller</a>
+      </div>
+    </main>
+
+    <script>
+      const passwordInput = document.getElementById("staffPassword");
+      const toggleButton = document.getElementById("toggleStaffPassword");
+
+      toggleButton.addEventListener("click", function () {
+        const isHidden = passwordInput.type === "password";
+
+        passwordInput.type = isHidden ? "text" : "password";
+
+        toggleButton.setAttribute(
+          "aria-label",
+          isHidden ? "Hide password" : "Show password",
+        );
+
+        toggleButton.setAttribute("aria-pressed", String(isHidden));
+      });
+    </script>
+
+    <script type="module" src="staff-login.js"></script>
+  </body>
+</html>

@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>QLess Scheduler Test</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        font-family: Arial, sans-serif;
+        background: #f5f7fb;
+        color: #172033;
+      }
+      main {
+        max-width: 1000px;
+        margin: 0 auto;
+        background: white;
+        padding: 24px;
+        border-radius: 14px;
+        box-shadow: 0 5px 24px rgba(0, 0, 0, 0.07);
+      }
+      h1 {
+        margin-top: 0;
+      }
+      .note {
+        color: #586174;
+        line-height: 1.5;
+      }
+      button {
+        border: 0;
+        border-radius: 8px;
+        padding: 12px 18px;
+        background: #2457d6;
+        color: white;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:hover {
+        background: #1946b7;
+      }
+      .summary {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+        gap: 12px;
+        margin: 20px 0;
+      }
+      .stat {
+        background: #f0f4ff;
+        padding: 14px;
+        border-radius: 10px;
+      }
+      .stat strong {
+        display: block;
+        font-size: 24px;
+        margin-top: 5px;
+      }
+      .day {
+        margin-top: 22px;
+        border: 1px solid #e2e7f0;
+        border-radius: 10px;
+        overflow: hidden;
+      }
+      .day h2 {
+        margin: 0;
+        padding: 13px 16px;
+        font-size: 17px;
+        background: #f3f6fc;
+      }
+      .day p {
+        padding: 0 16px;
+        color: #586174;
+      }
+      .table-wrap {
+        overflow-x: auto;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 650px;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 10px 12px;
+        border-top: 1px solid #e8ecf2;
+        font-size: 14px;
+      }
+      th {
+        color: #586174;
+        background: #fafbfe;
+      }
+      .success {
+        color: #137a43;
+        font-weight: 700;
+      }
+      .warning {
+        color: #a15c00;
+        font-weight: 700;
+      }
+      #result {
+        margin-top: 18px;
+      }
+      @media (max-width: 600px) {
+        body {
+          padding: 10px;
+        }
+        main {
+          padding: 16px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>QLess — Scheduler Test</h1>
+      <p class="note">
+        This page creates 50 sample customers in your browser and runs your
+        existing ticket-scheduler.js. It does not create Firebase accounts,
+        write to Firestore, or generate real tickets.
+      </p>
+
+      <p>
+        <strong>Test settings:</strong> 50 customers · 10 per group · 2 groups
+        per day · 3 service days.
+      </p>
+
+      <button id="runTest">Run 50-Customer Test</button>
+      <div id="result" aria-live="polite"></div>
+    </main>
+
+    <script type="module">
+      import { scheduleRegistrationsByBranch } from "./ticket-scheduler.js";
+
+      const resultElement = document.getElementById("result");
+
+      function makeTestCustomers() {
+        const customers = [];
+
+        for (let i = 1; i <= 50; i++) {
+          const registrationDay = i <= 20 ? 1 : 2;
+
+          const registrationTime = new Date(2027, 0, registrationDay, 8, i, 0);
+
+          customers.push({
+            id: `test-customer-${String(i).padStart(2, "0")}`,
+            fullName: `Test Customer ${String(i).padStart(2, "0")}`,
+            email: `qlestest${String(i).padStart(2, "0")}@example.com`,
+            branchId: "test-branch",
+            registeredAt: {
+              toDate: () => registrationTime,
+              toMillis: () => registrationTime.getTime(),
+            },
+          });
+        }
+
+        return customers;
+      }
+
+      function formatTime(value) {
+        const date = value instanceof Date ? value : new Date(value);
+        return date.toLocaleTimeString([], {
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: true,
+        });
+      }
+
+      function escapeHtml(value) {
+        return String(value).replace(
+          /[&<>"']/g,
+          (character) =>
+            ({
+              "&": "&amp;",
+              "<": "&lt;",
+              ">": "&gt;",
+              '"': "&quot;",
+              "'": "&#039;",
+            })[character],
+        );
+      }
+
+      function runTest() {
+        try {
+          const promotion = {
+            branchIds: ["test-branch"],
+            promotionStartDate: "2027-01-01",
+            promotionDays: 3,
+            registrationEndPolicy: "lastButOneDay",
+            startingTime: "09:00",
+            endingTime: "13:00",
+            hoursPerGroup: 2,
+            customersPerGroup: 10,
+            includeBreak: false,
+            breakDuration: 15,
+            breakFrequency: "everyGroup",
+            groupsBeforeBreak: 2,
+            arrivalMinutesBefore: 20,
+          };
+
+          const customers = makeTestCustomers();
+          const schedule = scheduleRegistrationsByBranch(customers, promotion);
+
+          const assignments = schedule.flatMap((day) => day.assignments);
+          const unassigned = schedule.flatMap((day) => day.unassignedCustomers);
+
+          const dates = [
+            ...new Set(assignments.map((item) => item.serviceDate)),
+          ];
+
+          let output = `
+          <div class="summary">
+            <div class="stat">Sample customers<strong>${customers.length}</strong></div>
+            <div class="stat">Assigned<strong>${assignments.length}</strong></div>
+            <div class="stat">Unassigned<strong>${unassigned.length}</strong></div>
+            <div class="stat">Service days used<strong>${dates.length}</strong></div>
+          </div>
+        `;
+
+          for (const day of schedule) {
+            const rows = day.assignments
+              .map(
+                (item) => `
+            <tr>
+              <td>${escapeHtml(item.customer.fullName)}</td>
+              <td>${item.groupNumber}</td>
+              <td>${formatTime(item.serviceStart)}</td>
+              <td>${formatTime(item.serviceEnd)}</td>
+              <td>${formatTime(item.arrivalTime)}</td>
+            </tr>
+          `,
+              )
+              .join("");
+
+            output += `
+            <section class="day">
+              <h2>Service date: ${escapeHtml(day.serviceDate)} —
+                ${day.assignments.length} assigned</h2>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>Customer</th>
+                      <th>Group</th>
+                      <th>Service starts</th>
+                      <th>Service ends</th>
+                      <th>Arrival time</th>
+                    </tr>
+                  </thead>
+                  <tbody>${rows || '<tr><td colspan="5">No customers assigned.</td></tr>'}</tbody>
+                </table>
+              </div>
+              ${
+                day.unassignedCustomers.length
+                  ? `<p class="warning">Unassigned on this result: ${day.unassignedCustomers.length}</p>`
+                  : ""
+              }
+            </section>
+          `;
+          }
+
+          if (unassigned.length) {
+            output += `<p class="warning">There are ${unassigned.length} customers who could not be assigned.</p>`;
+          } else if (assignments.length === 50 && dates.length === 3) {
+            output += `<p class="success">Test passed: all 50 customers were assigned across 3 service dates.</p>`;
+          } else {
+            output += `<p class="warning">The result differs from the expected 20 / 20 / 10 distribution. Review the daily results above.</p>`;
+          }
+
+          resultElement.innerHTML = output;
+        } catch (error) {
+          resultElement.innerHTML = `
+          <p class="warning">Test could not run: ${escapeHtml(error.message)}</p>
+          <p class="note">Check that scheduler-test.html and ticket-scheduler.js are in the same folder.</p>
+        `;
+          console.error(error);
+        }
+      }
+
+      document.getElementById("runTest").addEventListener("click", runTest);
+    </script>
+  </body>
+</html>

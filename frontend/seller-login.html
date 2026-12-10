@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#172554" />
+
+    <title>QLess | Seller Login</title>
+
+    <link rel="stylesheet" href="seller.css" />
+  </head>
+
+  <body class="auth-page">
+    <main class="auth-wrapper">
+      <a href="index.html" class="auth-brand">QLess</a>
+
+      <div class="form-container auth-card">
+        <div class="auth-icon">↗</div>
+
+        <h2>Welcome Back</h2>
+
+        <p class="auth-description">
+          Sign in to your seller account to manage your promotions, branches and
+          customers.
+        </p>
+
+        <form id="sellerLoginForm">
+          <div class="form-group">
+            <label for="sellerEmail">Email Address</label>
+
+            <input
+              type="email"
+              id="sellerEmail"
+              placeholder="Enter your email address"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="sellerPassword">Password</label>
+
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="sellerPassword"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                class="toggle-password"
+                id="toggleSellerPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button type="submit" class="primary-btn auth-submit" id="loginBtn">
+            Sign In
+          </button>
+        </form>
+
+        <p
+          id="loginMessage"
+          class="message"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <div class="auth-footer">
+          Don't have a seller account?
+          <a href="seller-register.html">Create Account</a>
+        </div>
+
+        <a href="index.html" class="back-home">← Back to homepage</a>
+      </div>
+
+      <p class="auth-copyright">© 2026 QLess. All rights reserved.</p>
+    </main>
+
+    <script>
+      const passwordInput = document.getElementById("sellerPassword");
+      const toggleButton = document.getElementById("toggleSellerPassword");
+
+      toggleButton.addEventListener("click", function () {
+        const isPasswordHidden = passwordInput.type === "password";
+
+        passwordInput.type = isPasswordHidden ? "text" : "password";
+
+        toggleButton.setAttribute(
+          "aria-label",
+          isPasswordHidden ? "Hide password" : "Show password",
+        );
+
+        toggleButton.setAttribute("aria-pressed", String(isPasswordHidden));
+      });
+    </script>
+
+    <script type="module" src="seller-login.js"></script>
+  </body>
+</html>

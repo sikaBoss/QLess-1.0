@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#1769aa" />
+
+    <title>QLess - Customer Registration</title>
+
+    <link rel="stylesheet" href="register.css" />
+  </head>
+
+  <body>
+    <header class="header">
+      <div class="logo">QLess</div>
+      <div class="pageName">CUSTOMER</div>
+    </header>
+
+    <main class="register-container">
+      <h2>Customer Registration</h2>
+
+      <p>
+        Enter your details below to join the queue and receive your service
+        ticket.
+      </p>
+
+      <div id="countdownContainer">
+        <p id="countdownLabel">Registration closes in:</p>
+
+        <h2 id="countdownTimer">00:00:00</h2>
+
+        <p id="countdownStatus" class="hint"></p>
+      </div>
+
+      <form id="registerForm">
+        <div class="input-group">
+          <label for="promoID">Promotion ID</label>
+
+          <input
+            type="text"
+            id="promoID"
+            name="promoID"
+            placeholder="Enter your promotion ID"
+            autocapitalize="characters"
+            autocomplete="off"
+            required
+          />
+        </div>
+
+        <div class="input-group">
+          <label for="name">Full Name</label>
+
+          <input
+            type="text"
+            id="name"
+            name="name"
+            placeholder="Enter your full name"
+            autocomplete="name"
+            required
+          />
+        </div>
+
+        <div class="input-group">
+          <label for="email">Email Address</label>
+
+          <input
+            type="email"
+            id="email"
+            name="email"
+            placeholder="Enter your email address"
+            autocomplete="email"
+            required
+          />
+
+          <p class="hint">
+            A verification link will be sent to your email after registration.
+          </p>
+        </div>
+
+        <div class="input-group">
+          <label for="password">Password</label>
+
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="password"
+              name="password"
+              placeholder="Create a password"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+
+            <button
+              type="button"
+              class="toggle-password"
+              data-password="password"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="input-group">
+          <label for="confirmPassword">Confirm Password</label>
+
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="confirmPassword"
+              name="confirmPassword"
+              placeholder="Confirm your password"
+              autocomplete="new-password"
+              minlength="6"
+              required
+            />
+
+            <button
+              type="button"
+              class="toggle-password"
+              data-password="confirmPassword"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="input-group" id="branchGroup" hidden>
+          <label for="branchSelect"> Preferred Service Branch </label>
+
+          <select id="branchSelect" name="preferredBranchId">
+            <option value="">Select a branch</option>
+          </select>
+
+          <p class="hint">
+            Choose the branch where you would like to receive your service.
+          </p>
+        </div>
+
+        <button type="submit" id="submitBtn">Register</button>
+      </form>
+
+      <div
+        id="message"
+        class="message"
+        role="status"
+        aria-live="polite"
+        hidden
+      ></div>
+
+      <div id="ticketCard" class="ticket-card" hidden>
+        <p class="ticket-label">Your ticket number</p>
+
+        <p id="ticketNumber" class="ticket-number"></p>
+
+        <p id="ticketNote" class="hint"></p>
+      </div>
+
+      <div class="ticket-check-link">
+        <p>Already registered?</p>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          onclick="window.location.href = 'customer-ticket.html'"
+        >
+          Check Your Ticket
+        </button>
+      </div>
+    </main>
+    <script type="module" src="register.js"></script>
+  </body>
+</html>

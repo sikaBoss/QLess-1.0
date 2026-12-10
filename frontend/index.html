@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <meta name="theme-color" content="#2563eb" />
+
+    <title>QLess | Queue Management System</title>
+
+    <style>
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        font-family: Arial, sans-serif;
+        background: #f5f7fb;
+        color: #172033;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 20px;
+      }
+
+      .container {
+        background: white;
+        width: 100%;
+        max-width: 460px;
+        padding: 45px 30px;
+        border-radius: 18px;
+        text-align: center;
+        box-shadow: 0 10px 35px rgba(0, 0, 0, 0.06);
+        border: 1px solid #e5eaf2;
+      }
+
+      .logo {
+        color: #2563eb;
+        font-size: 70px;
+        font-weight: 800;
+        letter-spacing: -2px;
+        margin-bottom: 12px;
+      }
+
+      .description {
+        color: #64748b;
+        font-size: 14px;
+        line-height: 1.7;
+        margin-bottom: 35px;
+      }
+
+      .links {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+      }
+
+      .links a {
+        display: block;
+        padding: 16px;
+        background: #2563eb;
+        color: white;
+        text-decoration: none;
+        border-radius: 9px;
+        font-size: 14px;
+        font-weight: 700;
+        transition: 0.2s ease;
+      }
+
+      .links a:hover {
+        background: #1d4ed8;
+        transform: translateY(-2px);
+      }
+
+      .links a.checkin {
+        background: #172033;
+      }
+
+      .links a.checkin:hover {
+        background: #334155;
+      }
+
+      footer {
+        margin-top: 35px;
+        padding-top: 20px;
+        border-top: 1px solid #e5eaf2;
+        color: #94a3b8;
+        font-size: 12px;
+      }
+
+      @media (max-width: 480px) {
+        .container {
+          padding: 35px 22px;
+        }
+
+        .logo {
+          font-size: 36px;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <main class="container">
+      <h1 class="logo">QLess</h1>
+
+      <p class="description">
+        Providing you with control and efficiency to manage your business.
+      </p>
+
+      <div class="links">
+        <a href="seller-login.html"> Seller Login </a>
+        <a href="staff-login.html"> Staff Login </a>
+      </div>
+
+      <footer>© 2026 QLess. All rights reserved.</footer>
+    </main>
+  </body>
+</html>

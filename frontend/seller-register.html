@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#172554" />
+
+    <title>QLess | Seller Registration</title>
+
+    <link rel="stylesheet" href="seller.css" />
+  </head>
+
+  <body class="auth-page">
+    <main class="auth-wrapper">
+      <a href="index.html" class="auth-brand">QLess</a>
+
+      <div class="form-container auth-card">
+        <div class="auth-icon">+</div>
+
+        <h2>Create Seller Account</h2>
+
+        <p class="auth-description">
+          Register your business and start managing customer queues with QLess.
+        </p>
+
+        <form id="sellerRegisterForm">
+          <div class="form-group">
+            <label for="sellerName">Full Name</label>
+            <input
+              type="text"
+              id="sellerName"
+              placeholder="Enter your full name"
+              autocomplete="name"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="businessName">Business Name</label>
+            <input
+              type="text"
+              id="businessName"
+              placeholder="Enter your business name"
+              autocomplete="organization"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="sellerEmail">Email Address</label>
+            <input
+              type="email"
+              id="sellerEmail"
+              placeholder="Enter your email address"
+              autocomplete="email"
+              required
+            />
+          </div>
+
+          <div class="form-group">
+            <label for="sellerPassword">Password</label>
+
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="sellerPassword"
+                placeholder="Create a password"
+                minlength="6"
+                autocomplete="new-password"
+                required
+              />
+
+              <button
+                type="button"
+                class="toggle-password"
+                data-password="sellerPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+
+            <p class="hint">Use at least 6 characters.</p>
+          </div>
+
+          <div class="form-group">
+            <label for="confirmPassword">Confirm Password</label>
+
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="confirmPassword"
+                placeholder="Re-enter your password"
+                minlength="6"
+                autocomplete="new-password"
+                required
+              />
+
+              <button
+                type="button"
+                class="toggle-password"
+                data-password="confirmPassword"
+                aria-label="Show password"
+                aria-pressed="false"
+              >
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            class="primary-btn auth-submit"
+            id="registerBtn"
+          >
+            Create Account
+          </button>
+        </form>
+
+        <p
+          id="registerMessage"
+          class="message"
+          role="status"
+          aria-live="polite"
+        ></p>
+
+        <div class="auth-footer">
+          Already have a seller account?
+          <a href="seller-login.html">Sign In</a>
+        </div>
+
+        <a href="index.html" class="back-home">← Back to homepage</a>
+      </div>
+
+      <p class="auth-copyright">© 2026 QLess. All rights reserved.</p>
+    </main>
+
+    <script>
+      document.querySelectorAll(".toggle-password").forEach((button) => {
+        button.addEventListener("click", function () {
+          const passwordInput = document.getElementById(this.dataset.password);
+
+          const isHidden = passwordInput.type === "password";
+
+          passwordInput.type = isHidden ? "text" : "password";
+
+          this.setAttribute(
+            "aria-label",
+            isHidden ? "Hide password" : "Show password",
+          );
+
+          this.setAttribute("aria-pressed", String(isHidden));
+        });
+      });
+    </script>
+
+    <script type="module" src="seller-register.js"></script>
+  </body>
+</html>

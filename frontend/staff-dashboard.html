@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="theme-color" content="#172554" />
+
+    <title>QLess | Staff Dashboard</title>
+
+    <link rel="stylesheet" href="staff-dashboard.css" />
+  </head>
+
+  <body>
+    <!-- HEADER -->
+    <header class="topbar">
+      <div class="brand-section">
+        <div class="logo">QLess</div>
+
+        <div class="header-divider"></div>
+
+        <div class="header-page">
+          <h2>Staff Dashboard</h2>
+          <p>Queue Management</p>
+        </div>
+      </div>
+
+      <button id="logoutBtn" class="logout-btn"><span>↪</span> Sign Out</button>
+    </header>
+
+    <main class="dashboard-container">
+      <!-- WELCOME -->
+      <section class="welcome-section">
+        <div>
+          <p class="welcome-label">STAFF WORKSPACE</p>
+
+          <h1>Welcome, <span id="staffName">Staff</span></h1>
+
+          <p>Manage customer tickets and monitor your assigned branch queue.</p>
+        </div>
+
+        <div class="live-indicator">
+          <span class="live-dot"></span>
+          Queue Management
+        </div>
+      </section>
+
+      <!-- ASSIGNED BRANCH -->
+      <section class="branch-card">
+        <div class="branch-icon">⌖</div>
+
+        <div>
+          <p class="branch-label">YOUR ASSIGNED BRANCH</p>
+
+          <h2 id="branchName">Loading branch...</h2>
+
+          <p class="branch-description">
+            You are managing customer service at this branch.
+          </p>
+        </div>
+      </section>
+
+      <!-- QR SCANNER -->
+      <section class="scanner-section">
+        <div class="section-heading">
+          <div>
+            <span class="section-label">TICKET VALIDATION</span>
+
+            <h2>Scan Customer Ticket</h2>
+
+            <p>
+              Scan a customer's QR code to validate and mark their ticket as
+              served.
+            </p>
+          </div>
+
+          <div class="scanner-icon">▦</div>
+        </div>
+
+        <div class="scanner-content">
+          <div class="scanner-instruction">
+            <div class="scanner-placeholder">▦</div>
+
+            <h3>QR Code Scanner</h3>
+
+            <p>
+              Ask the customer to display their QLess ticket QR code in front of
+              your camera.
+            </p>
+          </div>
+
+          <div id="qr-reader"></div>
+
+          <p id="scanMessage" role="status" aria-live="polite"></p>
+
+          <div class="scanner-actions">
+            <button type="button" id="startScannerBtn" class="start-scan-btn">
+              Start QR Scanner
+            </button>
+
+            <button
+              type="button"
+              id="stopScannerBtn"
+              class="stop-scan-btn"
+              hidden
+            >
+              Stop Scanner
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- QUEUE STATISTICS -->
+      <section class="stats-container">
+        <div class="stat-card waiting-card">
+          <div class="stat-icon waiting-icon">◷</div>
+
+          <div>
+            <h3>Total Waiting</h3>
+            <p id="waitingCount">0</p>
+            <span>Customers awaiting service</span>
+          </div>
+        </div>
+
+        <div class="stat-card served-card">
+          <div class="stat-icon served-icon">✓</div>
+
+          <div>
+            <h3>Customers Served</h3>
+            <p id="servedCount">0</p>
+            <span>Completed services</span>
+          </div>
+        </div>
+      </section>
+
+      <!-- CUSTOMER QUEUE -->
+      <section class="tickets-section">
+        <div class="section-heading">
+          <div>
+            <span class="section-label">BRANCH MANAGEMENT</span>
+
+            <h2>Customer Queue</h2>
+
+            <p>View and manage tickets assigned to your branch.</p>
+          </div>
+
+          <div class="queue-indicator">
+            <span class="live-dot"></span>
+            Live Queue
+          </div>
+        </div>
+
+        <!-- SEARCH -->
+        <div class="search-container">
+          <span class="search-icon">⌕</span>
+
+          <input
+            type="text"
+            id="ticketSearch"
+            placeholder="Search by ticket number or customer name..."
+            autocomplete="off"
+          />
+        </div>
+
+        <!-- LOADING -->
+        <p id="loadingMessage">Loading customer queue...</p>
+
+        <!-- ERROR -->
+        <p id="errorMessage" hidden></p>
+
+        <!-- TICKETS -->
+        <div id="ticketsList" class="tickets-list"></div>
+      </section>
+
+      <!-- FOOTER -->
+      <footer class="dashboard-footer">
+        <p>QLess Queue Management System</p>
+
+        <span>© 2026 QLess. All rights reserved.</span>
+      </footer>
+    </main>
+
+    <!-- QR SCANNER LIBRARY -->
+    <script src="https://unpkg.com/html5-qrcode"></script>
+
+    <!-- STAFF DASHBOARD LOGIC -->
+    <script type="module" src="staff-dashboard.js"></script>
+  </body>
+</html>

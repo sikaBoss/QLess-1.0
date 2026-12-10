@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <meta name="theme-color" content="#2563eb" />
+
+    <title>My Ticket | QLess</title>
+
+    <link rel="stylesheet" href="customer-ticket.css" />
+  </head>
+
+  <body>
+    <!-- HEADER -->
+    <header class="ticket-header">
+      <h2>QLess</h2>
+
+      <span>Customer Portal</span>
+    </header>
+
+    <main class="ticket-container">
+      <!-- PAGE HEADING -->
+      <div class="page-heading">
+        <h1>Your Queue Ticket</h1>
+
+        <p>
+          Retrieve your ticket using your registered email address and promotion
+          ID.
+        </p>
+      </div>
+
+      <!-- TICKET RETRIEVAL -->
+      <section id="ticketLookup">
+        <form id="ticketLookupForm">
+          <div class="detail">
+            <label for="promoID">Promo ID</label>
+
+            <input
+              type="text"
+              id="promoID"
+              placeholder="Enter your promotion ID"
+              required
+            />
+          </div>
+
+          <div class="detail">
+            <label for="email">Email Address</label>
+
+            <input
+              type="email"
+              id="email"
+              placeholder="Enter your registered email address"
+              autocomplete="email"
+              required
+            />
+          </div>
+          <div class="detail">
+            <label for="password">Password</label>
+
+            <div class="password-wrapper">
+              <input
+                type="password"
+                id="password"
+                placeholder="Enter your password"
+                autocomplete="current-password"
+                required
+              />
+
+              <button
+                type="button"
+                class="toggle-password"
+                id="togglePassword"
+                aria-label="Show password"
+              >
+                <svg id="eyeIcon" viewBox="0 0 24 24">
+                  <path
+                    d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"
+                  ></path>
+                  <circle cx="12" cy="12" r="3"></circle>
+                </svg>
+              </button>
+            </div>
+          </div>
+          <button type="submit" id="lookupBtn">Find My Ticket</button>
+        </form>
+      </section>
+
+      <!-- MESSAGES -->
+      <div id="loadingMessage" class="message" hidden>
+        Loading your ticket...
+      </div>
+
+      <div id="errorMessage" class="message error" hidden></div>
+
+      <!-- TICKET CARD -->
+      <section id="ticketCard" class="ticket-card" hidden>
+        <!-- TICKET NUMBER AND STATUS -->
+        <div class="ticket-top">
+          <div>
+            <p class="small-label">YOUR TICKET NUMBER</p>
+
+            <h1 id="ticketNumber">---</h1>
+          </div>
+
+          <span id="ticketStatus" class="status"> Awaiting </span>
+        </div>
+
+        <div class="ticket-divider"></div>
+
+        <!-- TICKET INFORMATION -->
+        <div class="ticket-details">
+          <div class="detail">
+            <span>Customer Name</span>
+
+            <strong id="customerName">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Promotion</span>
+
+            <strong id="promotionName">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Branch</span>
+
+            <strong id="branchName">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Group</span>
+
+            <strong id="groupNumber">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Service Starts</span>
+
+            <strong id="serviceStart">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Service Ends</span>
+
+            <strong id="serviceEnd">---</strong>
+          </div>
+
+          <div class="detail">
+            <span>Arrival Time</span>
+
+            <strong id="arrivalTime">---</strong>
+          </div>
+        </div>
+
+        <!-- QR CODE -->
+        <div class="ticket-qr-section">
+          <div class="ticket-divider"></div>
+
+          <h3>Your Ticket QR Code</h3>
+
+          <p>Present this QR code to the staff at your selected branch.</p>
+
+          <div id="ticketQrCode"></div>
+
+          <small> Keep your QR code safe. It is unique to your ticket. </small>
+        </div>
+
+        <!-- FOOTER -->
+        <div class="ticket-footer">
+          Please arrive at your selected branch on time.
+        </div>
+      </section>
+
+      <!-- SIGN OUT -->
+      <button id="logoutBtn" hidden>Sign Out</button>
+    </main>
+
+    <!-- QR CODE LIBRARY -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <!-- CUSTOMER TICKET JAVASCRIPT -->
+    <script type="module" src="customer-ticket.js"></script>
+  </body>
+</html>

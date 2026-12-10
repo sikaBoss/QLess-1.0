@@ -1,0 +1,1167 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>QLess | Seller Dashboard</title>
+
+    <link rel="stylesheet" href="seller.css" />
+  </head>
+
+  <body>
+    <div class="dashboard">
+      <!-- SIDEBAR -->
+      <aside class="sidebar" id="sidebar">
+        <div class="logo">
+          QLess
+          <span class="logo-subtitle">SELLER PORTAL</span>
+        </div>
+
+        <p class="menu-title">WORKSPACE</p>
+
+        <nav class="sidebar-nav">
+          <a href="#" class="nav-link active" data-page="dashboard">
+            <span class="nav-icon">▦</span>
+            <span>Dashboard</span>
+          </a>
+
+          <a href="#" class="nav-link" data-page="promotions">
+            <span class="nav-icon">◇</span>
+            <span>Promotions</span>
+          </a>
+
+          <a href="#" class="nav-link" data-page="registrations">
+            <span class="nav-icon">♙</span>
+            <span>Registrations</span>
+          </a>
+
+          <a href="#" class="nav-link" data-page="branches">
+            <span class="nav-icon">⌖</span>
+            <span>Branches</span>
+          </a>
+
+          <p class="menu-title secondary-menu-title">MANAGEMENT</p>
+
+          <a href="#" class="nav-link" data-page="analytics">
+            <span class="nav-icon">▥</span>
+            <span>Analytics</span>
+          </a>
+
+          <a href="#" class="nav-link" data-page="settings">
+            <span class="nav-icon">⚙</span>
+            <span>Settings</span>
+          </a>
+        </nav>
+
+        <div class="sidebar-bottom">
+          <div class="sidebar-account">
+            <div class="profile-circle">S</div>
+            <div>
+              <strong>Seller Account</strong>
+              <small>QLess Workspace</small>
+            </div>
+          </div>
+
+          <button id="logoutBtn" type="button"><span>↪</span> Log Out</button>
+        </div>
+      </aside>
+
+      <!-- MAIN CONTENT -->
+      <main class="main-content">
+        <!-- TOPBAR -->
+        <header class="topbar">
+          <div class="topbar-left">
+            <button
+              id="menuBtn"
+              class="menu-btn"
+              type="button"
+              aria-label="Open navigation"
+            >
+              ☰
+            </button>
+
+            <div>
+              <h2>Seller Dashboard</h2>
+              <p>Manage your business and queue operations.</p>
+            </div>
+          </div>
+
+          <div class="seller-profile">
+            <div class="profile-circle">S</div>
+            <div class="seller-profile-info">
+              <strong>Seller</strong>
+              <small>Account</small>
+            </div>
+          </div>
+        </header>
+
+        <!-- PAGE CONTENT -->
+        <div class="content-wrapper">
+          <!-- DASHBOARD -->
+          <section class="page active" id="dashboard">
+            <div class="welcome">
+              <div>
+                <p class="eyebrow">OVERVIEW</p>
+                <h2>Welcome Back!</h2>
+                <p>Here's an overview of your QLess operations.</p>
+              </div>
+
+              <a href="staff-register.html" class="primary-btn">
+                + Register Staff
+              </a>
+            </div>
+
+            <div class="stats">
+              <div class="stat-card">
+                <div class="stat-card-top">
+                  <p>Total Promotions</p>
+                  <span class="stat-icon">◇</span>
+                </div>
+                <h2 id="totalPromotions">0</h2>
+                <small>All created promotions</small>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-card-top">
+                  <p>Total Registrations</p>
+                  <span class="stat-icon">♙</span>
+                </div>
+                <h2 id="totalRegistrations">0</h2>
+                <small>Registered customers</small>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-card-top">
+                  <p>Active Promotions</p>
+                  <span class="stat-icon">●</span>
+                </div>
+                <h2 id="activePromotions">0</h2>
+                <small>Currently active promotions</small>
+              </div>
+            </div>
+
+            <div class="section-heading">
+              <div>
+                <h3>Recent Promotions</h3>
+                <p>Your latest promotion activities.</p>
+              </div>
+
+              <button class="primary-btn" data-page="promotions" type="button">
+                View All
+              </button>
+            </div>
+
+            <div id="recentPromotions" class="promotion-list">
+              <p>No promotions created yet.</p>
+            </div>
+          </section>
+
+          <!-- PROMOTIONS -->
+          <section class="page" id="promotions">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">QUEUE MANAGEMENT</p>
+                <h2>Promotions</h2>
+                <p>Create and manage your customer promotions.</p>
+              </div>
+
+              <button class="primary-btn" id="showPromotionForm" type="button">
+                + Create Promotion
+              </button>
+            </div>
+
+            <!-- CREATE PROMOTION FORM -->
+            <div class="form-container" id="promotionFormContainer" hidden>
+              <div class="form-heading">
+                <h3>Create New Promotion</h3>
+                <p>Set up the promotion and its service schedule.</p>
+              </div>
+
+              <form id="promotionForm">
+                <div class="form-group">
+                  <label for="promotionName">Promotion Name</label>
+                  <input
+                    type="text"
+                    id="promotionName"
+                    placeholder="Enter promotion name"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="promoID">Promo ID</label>
+                  <input
+                    type="text"
+                    id="promoID"
+                    placeholder="e.g. QLESS001"
+                    required
+                  />
+                </div>
+
+                <!-- REGISTRATION MODE -->
+                <div class="form-group">
+                  <label for="registrationMode"> Registration Mode </label>
+
+                  <select id="registrationMode" required>
+                    <option value="automatic" selected>
+                      Automatic Registration
+                    </option>
+
+                    <option value="manual">Manual Registration</option>
+                  </select>
+
+                  <p class="hint">
+                    Automatic registration follows your daily opening and
+                    closing times. Manual registration is controlled by the
+                    seller.
+                  </p>
+                </div>
+                <!-- PROMOTION SCHEDULE -->
+
+                <div class="form-group">
+                  <label for="registrationStartDate">
+                    Registration Start Date
+                  </label>
+                  <input type="date" id="registrationStartDate" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="registrationOpeningTime">
+                    Daily Registration Opening Time
+                  </label>
+                  <input
+                    type="time"
+                    id="registrationOpeningTime"
+                    value="07:00"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="registrationClosingTime">
+                    Daily Registration Closing Time
+                  </label>
+                  <input
+                    type="time"
+                    id="registrationClosingTime"
+                    value="16:00"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="promotionStartDate">
+                    Promotion Start Date (First Service Day)
+                  </label>
+                  <input type="date" id="promotionStartDate" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="promotionDays"> Number of Service Days </label>
+                  <input
+                    type="number"
+                    id="promotionDays"
+                    min="1"
+                    value="3"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="startingTime">
+                    Daily Starting Service Time
+                  </label>
+                  <input type="time" id="startingTime" value="07:00" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="endingTime"> Daily Ending Service Time </label>
+                  <input type="time" id="endingTime" value="16:00" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="registrationEndPolicy">
+                    When should registration end?
+                  </label>
+
+                  <select id="registrationEndPolicy" required>
+                    <option value="promotionStart">
+                      When the promotion begins
+                    </option>
+
+                    <option value="lastButOneDay">
+                      On the last-but-one service day
+                    </option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="customersPerGroup"> Customers Per Group </label>
+                  <input
+                    type="number"
+                    id="customersPerGroup"
+                    min="1"
+                    placeholder="e.g. 20"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="hoursPerGroup">Hours Per Group</label>
+                  <input
+                    type="number"
+                    id="hoursPerGroup"
+                    min="0.5"
+                    step="0.5"
+                    placeholder="e.g. 2"
+                    required
+                  />
+                </div>
+
+                <!-- BREAK SETTINGS -->
+                <div class="form-group checkbox-group">
+                  <label for="includeBreak">
+                    <input type="checkbox" id="includeBreak" />
+                    Include breaks between groups
+                  </label>
+                </div>
+
+                <div id="breakDurationGroup" hidden>
+                  <div class="form-group">
+                    <label for="breakDuration">
+                      Break Duration (Minutes)
+                    </label>
+
+                    <input
+                      type="number"
+                      id="breakDuration"
+                      min="1"
+                      placeholder="e.g. 30"
+                    />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="breakFrequency">
+                      When should breaks happen?
+                    </label>
+
+                    <select id="breakFrequency">
+                      <option value="everyGroup">After every group</option>
+
+                      <option value="afterGroups">
+                        After a selected number of groups
+                      </option>
+                    </select>
+                  </div>
+
+                  <div class="form-group" id="groupsBeforeBreakGroup" hidden>
+                    <label for="groupsBeforeBreak">
+                      Number of groups before a break
+                    </label>
+
+                    <input
+                      type="number"
+                      id="groupsBeforeBreak"
+                      min="2"
+                      placeholder="e.g. 3"
+                    />
+                  </div>
+                </div>
+
+                <!-- CUSTOMER ARRIVAL -->
+                <div class="form-group">
+                  <label for="arrivalMinutesBefore">
+                    Customer Arrival Time
+                  </label>
+
+                  <select id="arrivalMinutesBefore" required>
+                    <option value="10">10 minutes before service</option>
+
+                    <option value="20" selected>
+                      20 minutes before service
+                    </option>
+
+                    <option value="30">30 minutes before service</option>
+                  </select>
+
+                  <p class="hint">
+                    Choose how early customers should arrive before their
+                    scheduled service time.
+                  </p>
+                </div>
+
+                <!-- PARTICIPATING BRANCHES -->
+                <div class="form-group">
+                  <label>Participating Branches</label>
+
+                  <div id="branchCheckboxes">
+                    <p>No branches available yet.</p>
+                  </div>
+
+                  <p class="hint">
+                    Select the branches participating in this promotion.
+                  </p>
+                </div>
+
+                <div class="form-actions">
+                  <button type="submit" class="primary-btn">
+                    Save Promotion
+                  </button>
+
+                  <button
+                    type="button"
+                    id="cancelPromotion"
+                    class="secondary-btn"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <!-- TICKET GENERATION -->
+            <div class="form-container ticket-generation">
+              <div class="form-heading">
+                <h3>Generate Customer Tickets</h3>
+                <p>Generate queue tickets for a selected promotion.</p>
+              </div>
+
+              <div class="form-group">
+                <label for="ticketPromotionSelect"> Select Promotion </label>
+
+                <select id="ticketPromotionSelect">
+                  <option value="">Select a promotion</option>
+                </select>
+              </div>
+
+              <button type="button" class="primary-btn" id="generateTicketsBtn">
+                Generate Tickets
+              </button>
+
+              <p id="ticketGenerationMessage" role="status"></p>
+            </div>
+
+            <!-- ALL PROMOTIONS -->
+            <div class="section-heading">
+              <div>
+                <h3>All Promotions</h3>
+                <p>View and manage your created promotions.</p>
+              </div>
+            </div>
+
+            <div id="allPromotions" class="promotion-list">
+              <p>No promotions created yet.</p>
+            </div>
+          </section>
+
+          <!-- REGISTRATIONS -->
+          <section class="page" id="registrations">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">CUSTOMER MANAGEMENT</p>
+                <h2>Customer Registrations</h2>
+                <p>View customers registered for your promotions.</p>
+              </div>
+            </div>
+
+            <div class="stats">
+              <div class="stat-card">
+                <div class="stat-card-top">
+                  <p>Total Registrations</p>
+                  <span class="stat-icon">♙</span>
+                </div>
+                <h2 id="registrationCount">0</h2>
+                <small>Customers registered</small>
+              </div>
+            </div>
+
+            <div class="form-container">
+              <div class="form-group">
+                <label for="registrationPromotionFilter">
+                  Filter by Promotion
+                </label>
+
+                <select id="registrationPromotionFilter">
+                  <option value="all">All Promotions</option>
+                </select>
+              </div>
+            </div>
+
+            <div id="registrationsList" class="promotion-list">
+              <p>Loading registrations...</p>
+            </div>
+          </section>
+
+          <!-- BRANCHES -->
+          <section class="page" id="branches">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">BUSINESS LOCATIONS</p>
+                <h2>Branches</h2>
+                <p>Manage the branches participating in your promotions.</p>
+              </div>
+            </div>
+
+            <div class="form-container">
+              <div class="form-heading">
+                <h3>Add New Branch</h3>
+                <p>Enter the details of your business location.</p>
+              </div>
+
+              <form id="branchForm">
+                <div class="form-group">
+                  <label for="branchName">Branch Name</label>
+                  <input
+                    type="text"
+                    id="branchName"
+                    placeholder="Enter branch name"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="branchAddress">Branch Address</label>
+                  <input
+                    type="text"
+                    id="branchAddress"
+                    placeholder="Enter branch address"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="branchCapacity">Branch Capacity</label>
+                  <input
+                    type="number"
+                    id="branchCapacity"
+                    min="1"
+                    placeholder="Maximum customers"
+                    required
+                  />
+                </div>
+
+                <button type="submit" class="primary-btn">+ Add Branch</button>
+              </form>
+            </div>
+
+            <div class="section-heading">
+              <div>
+                <h3>Your Branches</h3>
+                <p>View your registered business locations.</p>
+              </div>
+            </div>
+
+            <div id="allBranches" class="promotion-list">
+              <p>No branches added yet.</p>
+            </div>
+          </section>
+
+          <!-- ANALYTICS -->
+          <section class="page" id="analytics">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">PERFORMANCE REPORTS</p>
+                <h2>Analytics</h2>
+                <p>Monitor promotion performance and customer activity.</p>
+              </div>
+            </div>
+
+            <!-- FILTERS -->
+            <div class="form-container">
+              <div class="form-heading">
+                <h3>Filter Analytics</h3>
+                <p>Choose the promotion and branch to review.</p>
+              </div>
+
+              <div class="form-group">
+                <label for="analyticsPromotionFilter"> Select Promotion </label>
+
+                <select id="analyticsPromotionFilter">
+                  <option value="all">All Promotions</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="analyticsBranchFilter"> Select Branch </label>
+
+                <select id="analyticsBranchFilter">
+                  <option value="all">All Branches</option>
+                </select>
+              </div>
+            </div>
+
+            <!-- SUMMARY -->
+            <div class="stats-container">
+              <div class="stat-card">
+                <h3>Total Registrations</h3>
+                <p id="analyticsTotalRegistrations">0</p>
+              </div>
+
+              <div class="stat-card">
+                <h3>Customers Served</h3>
+                <p id="analyticsServed">0</p>
+              </div>
+
+              <div class="stat-card">
+                <h3>Awaiting Service</h3>
+                <p id="analyticsAwaiting">0</p>
+              </div>
+
+              <div class="stat-card">
+                <h3>Active Promotions</h3>
+                <p id="analyticsActivePromotions">0</p>
+              </div>
+            </div>
+
+            <!-- REGISTRATION PERFORMANCE -->
+            <div class="form-container">
+              <h3>Registration Performance</h3>
+
+              <div id="registrationAnalytics">
+                <p>Loading registration analytics...</p>
+              </div>
+            </div>
+
+            <!-- BRANCH PERFORMANCE -->
+            <div class="form-container">
+              <h3>Branch Performance</h3>
+
+              <div id="branchAnalytics">
+                <p>Loading branch analytics...</p>
+              </div>
+            </div>
+
+            <!-- GROUP PERFORMANCE -->
+            <div class="form-container">
+              <h3>Group Performance</h3>
+
+              <div id="groupAnalytics">
+                <p>Group performance will appear here.</p>
+              </div>
+            </div>
+          </section>
+
+          <!-- SETTINGS -->
+          <section class="page" id="settings">
+            <div class="section-heading">
+              <div>
+                <p class="eyebrow">ACCOUNT MANAGEMENT</p>
+                <h2>Account Settings</h2>
+                <p>Manage your seller account and business information.</p>
+              </div>
+            </div>
+
+            <div class="settings-accordion">
+              <!-- BUSINESS PROFILE -->
+              <div class="settings-accordion-item">
+                <button
+                  type="button"
+                  class="settings-accordion-toggle"
+                  aria-expanded="false"
+                  aria-controls="businessProfileContent"
+                >
+                  <span>
+                    <strong>Business Profile</strong>
+                    <small
+                      >Update your business and personal information.</small
+                    >
+                  </span>
+
+                  <span class="settings-chevron">⌄</span>
+                </button>
+
+                <div
+                  class="settings-accordion-content"
+                  id="businessProfileContent"
+                  hidden
+                >
+                  <div class="form-container">
+                    <form id="sellerProfileForm">
+                      <div class="form-group">
+                        <label for="sellerBusinessName">Business Name</label>
+                        <input
+                          type="text"
+                          id="sellerBusinessName"
+                          placeholder="Enter your business name"
+                          required
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sellerFullName">Full Name</label>
+                        <input
+                          type="text"
+                          id="sellerFullName"
+                          placeholder="Enter your full name"
+                          required
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sellerPhone">Phone Number</label>
+                        <input
+                          type="tel"
+                          id="sellerPhone"
+                          placeholder="Enter your phone number"
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="sellerEmail">Email Address</label>
+                        <input type="email" id="sellerEmail" readonly />
+                      </div>
+
+                      <button type="submit" class="primary-btn">
+                        Save Changes
+                      </button>
+                    </form>
+
+                    <p id="profileMessage" role="status"></p>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ACCOUNT INFORMATION -->
+              <div class="settings-accordion-item">
+                <button
+                  type="button"
+                  class="settings-accordion-toggle"
+                  aria-expanded="false"
+                  aria-controls="accountInfoContent"
+                >
+                  <span>
+                    <strong>Account Information</strong>
+                    <small>View your account details and status.</small>
+                  </span>
+
+                  <span class="settings-chevron">⌄</span>
+                </button>
+
+                <div
+                  class="settings-accordion-content"
+                  id="accountInfoContent"
+                  hidden
+                >
+                  <div class="form-container">
+                    <div class="form-group">
+                      <label>Account Role</label>
+                      <p>Seller</p>
+                    </div>
+
+                    <div class="form-group">
+                      <label>Account Email</label>
+                      <p id="settingsAccountEmail">Loading...</p>
+                    </div>
+
+                    <div class="form-group">
+                      <label>Account Status</label>
+                      <p id="settingsAccountStatus">Active</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <!-- ACCOUNT SECURITY -->
+              <div class="settings-accordion-item">
+                <button
+                  type="button"
+                  class="settings-accordion-toggle"
+                  aria-expanded="false"
+                  aria-controls="accountSecurityContent"
+                >
+                  <span>
+                    <strong>Account Security</strong>
+                    <small>Change your account password securely.</small>
+                  </span>
+
+                  <span class="settings-chevron">⌄</span>
+                </button>
+
+                <div
+                  class="settings-accordion-content"
+                  id="accountSecurityContent"
+                  hidden
+                >
+                  <div class="form-container">
+                    <div class="form-heading">
+                      <h3>Change Password</h3>
+                      <p>Enter your current password and choose a new one.</p>
+                    </div>
+
+                    <form id="changePasswordForm">
+                      <div class="form-group">
+                        <label for="currentPassword">Current Password</label>
+                        <input
+                          type="password"
+                          id="currentPassword"
+                          placeholder="Enter current password"
+                          required
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="newPassword">New Password</label>
+                        <input
+                          type="password"
+                          id="newPassword"
+                          placeholder="Enter new password"
+                          minlength="6"
+                          required
+                        />
+                      </div>
+
+                      <div class="form-group">
+                        <label for="confirmPassword"
+                          >Confirm New Password</label
+                        >
+                        <input
+                          type="password"
+                          id="confirmPassword"
+                          placeholder="Confirm new password"
+                          minlength="6"
+                          required
+                        />
+                      </div>
+
+                      <button type="submit" class="primary-btn">
+                        Update Password
+                      </button>
+                    </form>
+
+                    <p id="passwordMessage" role="status"></p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </section>
+          <!-- ==========================================
+     EDIT PROMOTION MODAL
+========================================== -->
+
+          <div class="modal-overlay" id="editPromotionModal" hidden>
+            <div class="modal-container">
+              <div class="modal-header">
+                <div>
+                  <h2>Edit Promotion</h2>
+                  <p>Update your promotion details and service schedule.</p>
+                </div>
+
+                <button
+                  type="button"
+                  class="modal-close"
+                  id="closePromotionModal"
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <form id="editPromotionForm">
+                <div class="form-group">
+                  <label for="editPromotionName">Promotion Name</label>
+                  <input type="text" id="editPromotionName" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editPromoID">Promo ID</label>
+                  <input type="text" id="editPromoID" required />
+                </div>
+
+                <!-- EDIT PROMOTION SCHEDULE -->
+
+                <div class="form-group">
+                  <label for="editRegistrationStartDate">
+                    Registration Start Date
+                  </label>
+                  <input type="date" id="editRegistrationStartDate" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editRegistrationOpeningTime">
+                    Daily Registration Opening Time
+                  </label>
+                  <input
+                    type="time"
+                    id="editRegistrationOpeningTime"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="editRegistrationClosingTime">
+                    Daily Registration Closing Time
+                  </label>
+                  <input
+                    type="time"
+                    id="editRegistrationClosingTime"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="editPromotionStartDate">
+                    Promotion Start Date
+                  </label>
+                  <input type="date" id="editPromotionStartDate" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editPromotionDays">
+                    Number of Service Days
+                  </label>
+                  <input
+                    type="number"
+                    id="editPromotionDays"
+                    min="1"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="editStartingTime">
+                    Daily Starting Service Time
+                  </label>
+                  <input type="time" id="editStartingTime" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editEndingTime">
+                    Daily Ending Service Time
+                  </label>
+                  <input type="time" id="editEndingTime" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editRegistrationMode"> Registration Mode </label>
+                  <select id="editRegistrationMode" required>
+                    <option value="automatic">Automatic Registration</option>
+                    <option value="manual">Manual Registration</option>
+                  </select>
+                </div>
+
+                <div class="form-group">
+                  <label for="editRegistrationEndPolicy">
+                    When should registration end?
+                  </label>
+                  <select id="editRegistrationEndPolicy" required>
+                    <option value="promotionStart">
+                      When the promotion begins
+                    </option>
+                    <option value="lastButOneDay">
+                      On the last-but-one service day
+                    </option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="editCustomersPerGroup">
+                    Customers Per Group
+                  </label>
+                  <input
+                    type="number"
+                    id="editCustomersPerGroup"
+                    min="1"
+                    required
+                  />
+                </div>
+
+                <div class="form-group">
+                  <label for="editHoursPerGroup">Hours Per Group</label>
+                  <input
+                    type="number"
+                    id="editHoursPerGroup"
+                    min="0.5"
+                    step="0.5"
+                    required
+                  />
+                </div>
+
+                <div class="form-group checkbox-group">
+                  <label for="editIncludeBreak">
+                    <input type="checkbox" id="editIncludeBreak" />
+                    Include breaks between groups
+                  </label>
+                </div>
+
+                <div id="editBreakSettings" hidden>
+                  <div class="form-group">
+                    <label for="editBreakDuration">
+                      Break Duration (Minutes)
+                    </label>
+                    <input type="number" id="editBreakDuration" min="1" />
+                  </div>
+
+                  <div class="form-group">
+                    <label for="editBreakFrequency">
+                      When should breaks happen?
+                    </label>
+
+                    <select id="editBreakFrequency">
+                      <option value="everyGroup">After every group</option>
+                      <option value="afterGroups">
+                        After a selected number of groups
+                      </option>
+                    </select>
+                  </div>
+
+                  <div
+                    class="form-group"
+                    id="editGroupsBeforeBreakGroup"
+                    hidden
+                  >
+                    <label for="editGroupsBeforeBreak">
+                      Number of groups before a break
+                    </label>
+                    <input type="number" id="editGroupsBeforeBreak" min="2" />
+                  </div>
+                </div>
+
+                <div class="form-group">
+                  <label for="editArrivalMinutesBefore">
+                    Customer Arrival Time
+                  </label>
+
+                  <select id="editArrivalMinutesBefore" required>
+                    <option value="10">10 minutes before service</option>
+                    <option value="20">20 minutes before service</option>
+                    <option value="30">30 minutes before service</option>
+                  </select>
+                </div>
+
+                <p
+                  id="editPromotionMessage"
+                  class="modal-message"
+                  role="status"
+                ></p>
+
+                <div class="form-actions">
+                  <button
+                    type="submit"
+                    class="primary-btn"
+                    id="savePromotionChanges"
+                  >
+                    Save Changes
+                  </button>
+
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    id="cancelPromotionEdit"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- ==========================================
+     EDIT BRANCH MODAL
+========================================== -->
+
+          <div class="modal-overlay" id="editBranchModal" hidden>
+            <div class="modal-container">
+              <div class="modal-header">
+                <div>
+                  <h2>Edit Branch</h2>
+                  <p>Update your branch information.</p>
+                </div>
+
+                <button
+                  type="button"
+                  class="modal-close"
+                  id="closeBranchModal"
+                  aria-label="Close"
+                >
+                  &times;
+                </button>
+              </div>
+
+              <form id="editBranchForm">
+                <div class="form-group">
+                  <label for="editBranchName">Branch Name</label>
+                  <input type="text" id="editBranchName" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editBranchAddress">Branch Address</label>
+                  <input type="text" id="editBranchAddress" required />
+                </div>
+
+                <div class="form-group">
+                  <label for="editBranchCapacity">Branch Capacity</label>
+                  <input
+                    type="number"
+                    id="editBranchCapacity"
+                    min="1"
+                    required
+                  />
+                </div>
+
+                <p
+                  id="editBranchMessage"
+                  class="modal-message"
+                  role="status"
+                ></p>
+
+                <div class="form-actions">
+                  <button
+                    type="submit"
+                    class="primary-btn"
+                    id="saveBranchChanges"
+                  >
+                    Save Changes
+                  </button>
+
+                  <button
+                    type="button"
+                    class="secondary-btn"
+                    id="cancelBranchEdit"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+          <!-- GLOBAL DASHBOARD MESSAGE -->
+          <div id="dashboardMessage" class="message" role="status"></div>
+        </div>
+      </main>
+    </div>
+
+    <script>
+      const settingsToggles = document.querySelectorAll(
+        ".settings-accordion-toggle",
+      );
+
+      settingsToggles.forEach((toggle) => {
+        toggle.addEventListener("click", function () {
+          const contentId = this.getAttribute("aria-controls");
+          const content = document.getElementById(contentId);
+
+          const isAlreadyOpen = this.getAttribute("aria-expanded") === "true";
+
+          // Close every section first
+          settingsToggles.forEach((otherToggle) => {
+            otherToggle.setAttribute("aria-expanded", "false");
+
+            const otherContent = document.getElementById(
+              otherToggle.getAttribute("aria-controls"),
+            );
+
+            otherContent.hidden = true;
+          });
+
+          // Open the clicked section if it was previously closed
+          if (!isAlreadyOpen) {
+            this.setAttribute("aria-expanded", "true");
+            content.hidden = false;
+          }
+        });
+      });
+    </script>
+
+    <script type="module" src="seller.js"></script>
+  </body>
+</html>

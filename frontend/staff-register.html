@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <title>Staff Registration | QLess</title>
+
+    <link rel="stylesheet" href="staff-register.css" />
+  </head>
+  <body>
+    <main class="register-container">
+      <div class="register-header">
+        <h1>QLess</h1>
+        <p>Staff Account Registration</p>
+      </div>
+
+      <form id="staffRegisterForm">
+        <div class="form-group">
+          <label for="staffName">Full Name</label>
+          <input
+            type="text"
+            id="staffName"
+            placeholder="Enter your full name"
+            autocomplete="name"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="staffEmail">Email Address</label>
+          <input
+            type="email"
+            id="staffEmail"
+            placeholder="Enter your email address"
+            autocomplete="email"
+            required
+          />
+        </div>
+
+        <div class="form-group">
+          <label for="staffPassword">Password</label>
+
+          <div class="password-wrapper">
+            <input
+              type="password"
+              id="staffPassword"
+              placeholder="Create a password"
+              minlength="6"
+              autocomplete="new-password"
+              required
+            />
+
+            <button
+              type="button"
+              class="toggle-password"
+              id="toggleStaffPassword"
+              aria-label="Show password"
+              aria-pressed="false"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z" />
+                <circle cx="12" cy="12" r="3" />
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label>Seller Account</label>
+          <p id="sellerAccountInfo">Checking seller account...</p>
+        </div>
+
+        <div class="form-group">
+          <label for="staffBranch">Assigned Branch</label>
+          <select id="staffBranch" required>
+            <option value="">Enter Seller ID first</option>
+          </select>
+        </div>
+
+        <button type="submit" id="registerBtn">Create Staff Account</button>
+
+        <p id="registerMessage" role="status" aria-live="polite"></p>
+      </form>
+
+      <div class="register-footer">
+        Already have a staff account?
+        <a href="staff-login.html">Sign In</a>
+      </div>
+
+      <div class="register-footer">
+        Are you a seller?
+        <a href="seller-login.html">Sign in as a seller</a>
+      </div>
+    </main>
+
+    <script>
+      const passwordInput = document.getElementById("staffPassword");
+      const toggleButton = document.getElementById("toggleStaffPassword");
+
+      toggleButton.addEventListener("click", function () {
+        const isHidden = passwordInput.type === "password";
+
+        passwordInput.type = isHidden ? "text" : "password";
+
+        toggleButton.setAttribute(
+          "aria-label",
+          isHidden ? "Hide password" : "Show password",
+        );
+
+        toggleButton.setAttribute("aria-pressed", String(isHidden));
+      });
+    </script>
+
+    <script type="module" src="staff-register.js"></script>
+  </body>
+</html>

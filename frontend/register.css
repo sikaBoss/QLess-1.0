@@ -1,0 +1,491 @@
+/* =========================================
+   QLESS - CUSTOMER REGISTRATION
+   Professional responsive design
+========================================= */
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f4f7fb;
+  color: #263445;
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* HEADER */
+
+.header {
+  width: 100%;
+  height: 72px;
+  padding: 0 7%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: #ffffff;
+  border-bottom: 1px solid #e8edf3;
+  box-shadow: 0 2px 10px rgba(20, 50, 80, 0.04);
+}
+
+.logo {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  color: #1769aa;
+}
+
+.pageName {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 1px;
+  color: #1769aa;
+  background: #edf6ff;
+  border: 1px solid #cfe5f8;
+  border-radius: 20px;
+  padding: 8px 16px;
+}
+
+/* MAIN REGISTRATION CONTAINER */
+
+.register-container {
+  background: #ffffff;
+  width: calc(100% - 30px);
+  max-width: 460px;
+  padding: 38px;
+  margin: 45px auto;
+  border-radius: 15px;
+  border: 1px solid #e9eef4;
+  box-shadow: 0 10px 35px rgba(20, 50, 80, 0.07);
+}
+
+.register-container h2 {
+  text-align: center;
+  color: #1769aa;
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+.register-container > p {
+  text-align: center;
+  color: #788697;
+  font-size: 14px;
+  line-height: 1.6;
+  margin-bottom: 28px;
+}
+
+/* FORM FIELDS */
+
+.input-group {
+  margin-bottom: 20px;
+}
+
+.input-group label {
+  display: block;
+  margin-bottom: 9px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #344256;
+}
+
+.input-group input,
+.input-group select {
+  display: block;
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 14px;
+  background: #ffffff;
+  border: 1px solid #dce3eb;
+  border-radius: 8px;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: #263445;
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.input-group input::placeholder {
+  color: #a0aab7;
+}
+
+.input-group input:focus,
+.input-group select:focus {
+  border-color: #1769aa;
+  box-shadow: 0 0 0 3px rgba(23, 105, 170, 0.1);
+}
+
+.input-group select {
+  cursor: pointer;
+}
+
+/* BUTTONS */
+
+button {
+  width: 100%;
+  min-height: 49px;
+  padding: 13px 18px;
+  background: #1769aa;
+  color: #ffffff;
+  border: none;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    transform 0.2s;
+}
+
+button:hover {
+  background: #10558c;
+}
+
+button:active {
+  transform: scale(0.99);
+}
+
+button:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+/* SECONDARY BUTTON */
+
+.secondary-btn {
+  width: 100%;
+  padding: 11px 14px;
+  background: #ffffff;
+  color: #1769aa;
+  border: 1px solid #1769aa;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-btn:hover {
+  background: #edf6ff;
+}
+
+.secondary-btn:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+/* TEXT LINKS */
+
+.link-btn {
+  padding: 4px 0;
+  width: auto;
+  background: transparent;
+  border: none;
+  color: #1769aa;
+  font-size: 14px;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.link-btn:hover {
+  background: transparent;
+  color: #10558c;
+}
+
+/* HINT TEXT */
+
+.hint {
+  margin-top: 8px;
+  color: #7b8795;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+/* COUNTDOWN */
+
+#countdownContainer {
+  padding: 17px;
+  margin-bottom: 23px;
+  text-align: center;
+  background: #f0f8f3;
+  border: 1px solid #d1e9d9;
+  border-radius: 10px;
+}
+
+#countdownLabel {
+  margin-bottom: 8px;
+  color: #536b5c;
+  font-size: 13px;
+}
+
+#countdownTimer {
+  color: #176b45;
+  font-size: 29px;
+  font-weight: 800;
+  margin: 5px 0;
+}
+
+#countdownStatus {
+  color: #536b5c;
+  font-size: 12px;
+}
+
+/* MESSAGES */
+
+.message {
+  margin-top: 18px;
+  padding: 13px 15px;
+  border-radius: 8px;
+  font-size: 13px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.message.error {
+  background: #fff0ef;
+  border: 1px solid #f5cfcc;
+  color: #a12c25;
+}
+
+.message.success {
+  background: #edf9f0;
+  border: 1px solid #ccebd4;
+  color: #216b39;
+}
+
+/* TICKET CARD */
+
+.ticket-card {
+  margin-top: 22px;
+  padding: 23px 18px;
+  text-align: center;
+  background: #f5faff;
+  border: 1px solid #cfe5f8;
+  border-radius: 12px;
+}
+
+.ticket-label {
+  margin: 0;
+  color: #66788c;
+  font-size: 13px;
+}
+
+.ticket-number {
+  margin: 10px 0;
+  color: #1769aa;
+  font-size: 42px;
+  font-weight: 800;
+  letter-spacing: 5px;
+  overflow-wrap: anywhere;
+}
+
+.ticket-card .hint {
+  margin-top: 8px;
+}
+
+/* HIDDEN ELEMENTS */
+
+[hidden] {
+  display: none !important;
+}
+
+/* GENERAL INTERACTION */
+
+input,
+select,
+textarea {
+  cursor: text;
+}
+
+select,
+button,
+a {
+  cursor: pointer;
+}
+
+/* TABLET AND MOBILE */
+
+@media screen and (max-width: 600px) {
+  .header {
+    height: 62px;
+    padding: 0 5%;
+  }
+
+  .logo {
+    font-size: 25px;
+  }
+
+  .pageName {
+    font-size: 11px;
+    padding: 7px 12px;
+  }
+
+  .register-container {
+    width: calc(100% - 28px);
+    max-width: 460px;
+    padding: 27px 21px;
+    margin: 25px auto;
+    border-radius: 12px;
+  }
+
+  .register-container h2 {
+    font-size: 23px;
+  }
+
+  .register-container > p {
+    font-size: 13px;
+    margin-bottom: 24px;
+  }
+
+  .input-group input,
+  .input-group select {
+    min-height: 49px;
+    font-size: 16px;
+  }
+
+  button {
+    min-height: 49px;
+  }
+
+  #countdownTimer {
+    font-size: 25px;
+  }
+
+  .ticket-number {
+    font-size: 34px;
+    letter-spacing: 3px;
+  }
+}
+
+/* SMALL PHONES */
+
+@media screen and (max-width: 350px) {
+  .logo {
+    font-size: 22px;
+  }
+
+  .pageName {
+    font-size: 10px;
+    padding: 6px 9px;
+  }
+
+  .register-container {
+    padding: 22px 16px;
+  }
+
+  .ticket-number {
+    font-size: 29px;
+  }
+}
+.password-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+
+  width: 30px;
+  min-height: 30px;
+  height: 30px;
+
+  padding: 4px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #64748b;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  cursor: pointer;
+  z-index: 5;
+}
+
+.toggle-password:hover {
+  background: #edf6ff;
+  color: #1769aa;
+}
+
+.toggle-password:active {
+  transform: translateY(-50%);
+}
+
+.toggle-password svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  pointer-events: none;
+}
+.ticket-check-link {
+  text-align: center;
+  margin-top: 25px;
+}
+
+.secondary-btn {
+  margin-top: 10px;
+  padding: 12px 20px;
+  border: 1px solid #1769aa;
+  border-radius: 8px;
+  background: white;
+  color: #1769aa;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.secondary-btn:hover {
+  background: #1769aa;
+  color: white;
+}
+/* REGISTRATION COUNTDOWN */
+
+#countdownContainer {
+  display: block;
+  width: 100%;
+  margin: 25px 0;
+  padding: 20px;
+  text-align: center;
+  background: #eff6ff;
+  border: 1px solid #bfdbfe;
+  border-radius: 12px;
+}
+
+#countdownLabel {
+  font-size: 14px;
+  font-weight: 600;
+  color: #1769aa;
+  margin-bottom: 10px;
+}
+
+#countdownTimer {
+  font-size: 32px;
+  font-weight: 800;
+  color: #1769aa;
+  letter-spacing: 2px;
+  margin: 8px 0;
+}
+
+#countdownStatus {
+  font-size: 13px;
+  margin-top: 8px;
+}
+
+#countdownContainer[hidden] {
+  display: none;
+}

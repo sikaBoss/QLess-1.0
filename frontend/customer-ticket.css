@@ -1,0 +1,476 @@
+/* =========================================
+   QLESS - CUSTOMER TICKET
+   Professional Interface
+========================================= */
+
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
+
+:root {
+  --primary: #2563eb;
+  --primary-dark: #1d4ed8;
+  --primary-light: #eff6ff;
+  --background: #f5f7fc;
+  --white: #ffffff;
+  --text: #172033;
+  --muted: #64748b;
+  --border: #e2e8f0;
+  --success: #15803d;
+  --danger: #dc2626;
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+body {
+  font-family: "Inter", Arial, sans-serif;
+  background: var(--background);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+/* =========================================
+   HEADER
+========================================= */
+
+.ticket-header {
+  background: var(--white);
+  min-height: 76px;
+  padding: 0 8%;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.ticket-header h2 {
+  color: var(--primary);
+  font-size: 27px;
+  font-weight: 800;
+  letter-spacing: -1px;
+}
+
+.ticket-header span {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* =========================================
+   MAIN CONTAINER
+========================================= */
+
+.ticket-container {
+  width: 90%;
+  max-width: 680px;
+  margin: 55px auto;
+}
+
+/* =========================================
+   PAGE HEADING
+========================================= */
+
+.page-heading {
+  text-align: center;
+  margin-bottom: 32px;
+}
+
+.page-heading h1 {
+  font-size: 30px;
+  font-weight: 800;
+  letter-spacing: -1px;
+  margin-bottom: 12px;
+}
+
+.page-heading p {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.7;
+}
+
+/* =========================================
+   RETRIEVAL FORM
+========================================= */
+
+#ticketLookup {
+  background: var(--white);
+  padding: 30px;
+  border-radius: 16px;
+  border: 1px solid var(--border);
+  box-shadow: 0 8px 30px rgba(15, 23, 42, 0.04);
+  margin-bottom: 25px;
+}
+
+#ticketLookupForm {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.detail label {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.detail input {
+  width: 100%;
+  height: 49px;
+  padding: 0 15px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+  color: var(--text);
+  background: #ffffff;
+  transition: 0.2s ease;
+}
+
+.detail input:focus {
+  border-color: var(--primary);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.1);
+}
+
+.detail input::placeholder {
+  color: #94a3b8;
+}
+
+.detail input:read-only {
+  background: #f8fafc;
+  cursor: not-allowed;
+}
+
+/* =========================================
+   BUTTONS
+========================================= */
+
+#lookupBtn,
+#logoutBtn {
+  width: 100%;
+  min-height: 49px;
+  border: none;
+  border-radius: 9px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+#lookupBtn {
+  background: var(--primary);
+  color: white;
+}
+
+#lookupBtn:hover {
+  background: var(--primary-dark);
+  transform: translateY(-1px);
+}
+
+#lookupBtn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+  transform: none;
+}
+
+#logoutBtn {
+  background: #fee2e2;
+  color: var(--danger);
+  margin-top: 22px;
+}
+
+#logoutBtn:hover {
+  background: #fecaca;
+}
+
+/* =========================================
+   MESSAGES
+========================================= */
+
+.message {
+  background: var(--white);
+  padding: 17px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  text-align: center;
+  margin-bottom: 20px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.error {
+  color: var(--danger);
+  border-color: #fecaca;
+  background: #fef2f2;
+}
+
+/* =========================================
+   TICKET CARD
+========================================= */
+
+.ticket-card {
+  background: var(--white);
+  border-radius: 18px;
+  padding: 32px;
+  border: 1px solid var(--border);
+  box-shadow: 0 12px 35px rgba(15, 23, 42, 0.06);
+}
+
+/* =========================================
+   TICKET TOP
+========================================= */
+
+.ticket-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+}
+
+.small-label {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  margin-bottom: 10px;
+}
+
+.ticket-top h1 {
+  color: var(--primary);
+  font-size: 43px;
+  font-weight: 800;
+  letter-spacing: 4px;
+}
+
+.status {
+  background: #fff7ed;
+  color: #c2410c;
+  padding: 9px 15px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  border: 1px solid #fed7aa;
+}
+
+/* =========================================
+   DIVIDER
+========================================= */
+
+.ticket-divider {
+  border-top: 1px dashed #cbd5e1;
+  margin: 27px 0;
+}
+
+/* =========================================
+   TICKET DETAILS
+========================================= */
+
+.ticket-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 26px 22px;
+}
+
+.ticket-details .detail {
+  gap: 8px;
+}
+
+.ticket-details .detail span {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ticket-details .detail strong {
+  color: var(--text);
+  font-size: 14px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+/* =========================================
+   QR CODE SECTION
+========================================= */
+
+.ticket-qr-section {
+  text-align: center;
+  margin-top: 30px;
+}
+
+.ticket-qr-section h3 {
+  font-size: 18px;
+  font-weight: 700;
+  margin-bottom: 9px;
+}
+
+.ticket-qr-section p {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+  margin-bottom: 20px;
+}
+
+#ticketQrCode {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 210px;
+  margin: 0 auto 18px;
+  padding: 12px;
+  background: white;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+#ticketQrCode img,
+#ticketQrCode canvas {
+  display: block;
+  max-width: 100%;
+  height: auto;
+}
+
+.ticket-qr-section small {
+  display: block;
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+/* =========================================
+   TICKET FOOTER
+========================================= */
+
+.ticket-footer {
+  margin-top: 30px;
+  padding: 16px;
+  background: var(--primary-light);
+  color: var(--primary-dark);
+  text-align: center;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.6;
+}
+
+/* =========================================
+   HIDDEN ELEMENTS
+========================================= */
+
+[hidden] {
+  display: none !important;
+}
+
+/* =========================================
+   TABLET AND MOBILE
+========================================= */
+
+@media (max-width: 600px) {
+  .ticket-header {
+    min-height: 68px;
+    padding: 0 5%;
+  }
+
+  .ticket-header h2 {
+    font-size: 24px;
+  }
+
+  .ticket-container {
+    width: 92%;
+    margin: 35px auto;
+  }
+
+  .page-heading h1 {
+    font-size: 25px;
+  }
+
+  .page-heading p {
+    font-size: 13px;
+  }
+
+  #ticketLookup {
+    padding: 23px 19px;
+  }
+
+  .ticket-card {
+    padding: 23px 19px;
+  }
+
+  .ticket-top h1 {
+    font-size: 33px;
+    letter-spacing: 3px;
+  }
+
+  .ticket-details {
+    grid-template-columns: 1fr;
+    gap: 21px;
+  }
+
+  .ticket-divider {
+    margin: 23px 0;
+  }
+
+  #ticketQrCode {
+    min-height: 190px;
+  }
+}
+
+@media (max-width: 360px) {
+  .ticket-top {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .ticket-top h1 {
+    font-size: 30px;
+  }
+}
+
+.password-wrapper {
+  position: relative;
+  width: 100%;
+}
+
+.password-wrapper input {
+  width: 100%;
+  padding-right: 48px;
+}
+
+.toggle-password {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 30px;
+  height: 30px;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #64748b;
+  padding: 4px;
+}
+
+.toggle-password svg {
+  width: 21px;
+  height: 21px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.8;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
