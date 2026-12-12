@@ -1,4 +1,3 @@
-
 #include <iostream>
 #include <cstdlib>
 #include <string>
@@ -34,28 +33,31 @@ int main()
     {"Access-Control-Allow-Headers", "Content-Type, Authorization"}
 });
 
-server.set_pre_routing_handler(
-    [](const httplib::Request &req, httplib::Response &res)
-    {
-        std::string origin = req.get_header_value("Origin");
-
-        if (origin == "https://qless-three.vercel.app" ||
-            origin == "http://127.0.0.1:5500" ||
-            origin == "http://localhost:5500")
+    server.set_pre_routing_handler(
+        [](const httplib::Request &req, httplib::Response &res)
         {
-            res.set_header("Access-Control-Allow-Origin", origin);
-            res.set_header("Vary", "Origin");
-        }
+            std::string origin = req.get_header_value("Origin");
 
-        if (req.method == "OPTIONS")
-        {
-            res.status = 204;
-            return httplib::Server::HandlerResponse::Handled;
-        }
+            if (origin == "https://qless-three.vercel.app" ||
+                origin == "http://127.0.0.1:5500" ||
+                origin == "http://localhost:5500")
+            {
+                res.set_header("Access-Control-Allow-Origin", origin);
+                res.set_header("Access-Control-Allow-Methods",
+                               "GET, POST, PUT, DELETE, OPTIONS");
+                res.set_header("Access-Control-Allow-Headers",
+                               "Content-Type, Authorization");
+                res.set_header("Vary", "Origin");
+            }
 
-        return httplib::Server::HandlerResponse::Unhandled;
-    });
+            if (req.method == "OPTIONS")
+            {
+                res.status = 204;
+                return httplib::Server::HandlerResponse::Handled;
+            }
 
+            return httplib::Server::HandlerResponse::Unhandled;
+        });
     server.Options("/.*", [](const httplib::Request &req,
                              httplib::Response &res)
                    { res.status = 204; });
