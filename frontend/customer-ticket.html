@@ -29,8 +29,7 @@
           Retrieve your ticket using your registered email address and promotion
           ID.
         </p>
-      </div>
-
+     </div>
       <!-- TICKET RETRIEVAL -->
       <section id="ticketLookup">
         <form id="ticketLookupForm">
@@ -167,10 +166,19 @@
           <small> Keep your QR code safe. It is unique to your ticket. </small>
         </div>
 
-        <!-- FOOTER -->
-        <div class="ticket-footer">
-          Please arrive at your selected branch on time.
-        </div>
+        <!-- CANCEL TICKET -->
+<div class="ticket-cancellation">
+  <button type="button" id="cancelTicketBtn" hidden>
+    Cancel My Ticket
+  </button>
+
+  <p id="cancellationMessage" hidden></p>
+</div>
+
+<!-- FOOTER -->
+<div class="ticket-footer">
+  Please arrive at your selected branch on time.
+</div>
       </section>
 
       <!-- SIGN OUT -->

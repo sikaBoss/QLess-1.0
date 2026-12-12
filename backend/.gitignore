@@ -1,0 +1,24 @@
+
+# Private Google credentials
+*service-account*.json
+*serviceAccount*.json
+*credentials*.json
+*.pem
+*.key
+
+# Environment secrets
+.env
+.env.*
+
+# Compiled C++ files
+*.exe
+*.o
+*.obj
+*.dll
+*.so
+*.a
+
+# Temporary and backup files
+*.bak
+*_backup.cpp
+*_backup.hpp

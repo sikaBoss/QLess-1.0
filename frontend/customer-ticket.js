@@ -1,4 +1,5 @@
 import { auth, db } from "./firebase.js";
+const BACKEND_URL = "http://localhost:8080";
 
 import {
   signInWithEmailAndPassword,
@@ -33,12 +34,16 @@ const ticketCard = document.getElementById("ticketCard");
 
 const logoutBtn = document.getElementById("logoutBtn");
 
+const cancelTicketBtn = document.getElementById("cancelTicketBtn");
+
+const cancellationMessage = document.getElementById("cancellationMessage");
 // ==========================================
 // VARIABLES
 // ==========================================
 
 let authenticatedCustomer = null;
 let unsubscribeTicket = null;
+let currentRegistration = null;
 
 // ==========================================
 // SHOW ERROR
@@ -135,6 +140,70 @@ function generateTicketQR(ticket, registration) {
 }
 
 // ==========================================
+// REQUEST TICKET GENERATION FROM C++ BACKEND
+// ==========================================
+
+async function requestTicketGeneration(registration, customer) {
+  const idToken = await customer.getIdToken();
+
+  const response = await fetch(`${BACKEND_URL}/api/tickets/generate`, {
+    method: "POST",
+
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${idToken}`,
+    },
+
+    body: JSON.stringify({
+      registrationId: registration.id,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message || "Could not generate your ticket."
+    );
+  }
+
+  return result;
+}
+
+
+// ==========================================
+// REQUEST TICKET CANCELLATION FROM C++ BACKEND
+// ==========================================
+
+async function requestTicketCancellation(registrationId, customer) {
+  const idToken = await customer.getIdToken();
+
+  const response = await fetch(`${BACKEND_URL}/api/tickets/cancel`, {
+    method: "POST",
+
+    headers: {
+      "Content-Type": "application/json",
+      "Authorization": `Bearer ${idToken}`,
+    },
+
+    body: JSON.stringify({
+      registrationId: registrationId,
+    }),
+  });
+
+  const result = await response.json();
+
+  if (!response.ok) {
+    throw new Error(
+      result.message || "Could not cancel your ticket."
+    );
+  }
+
+  return result;
+}
+
+
+// ==========================================
 // FIND CUSTOMER REGISTRATION
 // ==========================================
 
@@ -177,10 +246,22 @@ async function findCustomerRegistration(customer) {
       return;
     }
 
-    const registration = registrationSnapshot.docs[0].data();
+    const registrationDoc = registrationSnapshot.docs[0];
+
+    const registration = {
+      id: registrationDoc.id,
+      ...registrationDoc.data(),
+    };
+
+    currentRegistration = registration;
+
+    // GENERATE THE TICKET AUTOMATICALLY
+
+    loadingMessage.textContent = "Generating your ticket...";
+
+    await requestTicketGeneration(registration, customer);
 
     // LOAD THE CUSTOMER'S TICKET
-
     loadCustomerTicket(registration, customer.uid);
   } catch (error) {
     console.error("Registration lookup error:", error);
@@ -319,6 +400,16 @@ function loadCustomerTicket(registration, customerId) {
         document.getElementById("ticketStatus").textContent =
           ticket.status || "Awaiting";
 
+          // SHOW CANCELLATION ONLY FOR AWAITING TICKETS
+
+const canCancel = ticket.status === "awaiting";
+
+cancelTicketBtn.hidden = !canCancel;
+
+cancelTicketBtn.disabled = false;
+
+cancellationMessage.hidden = true;
+
         // GENERATE TICKET QR CODE
 
         generateTicketQR(ticket, registration);
@@ -419,9 +510,7 @@ lookupForm.addEventListener("submit", async function (event) {
     authenticatedCustomer = result.user;
 
     // REMOVE PASSWORD AFTER SUCCESSFUL LOGIN
-
     passwordInput.value = "";
-
     // ALLOW CUSTOMER TO CHECK THEIR OTHER PROMOTIONS
 
     emailInput.readOnly = true;
@@ -459,6 +548,55 @@ lookupForm.addEventListener("submit", async function (event) {
     lookupBtn.textContent = "Find My Ticket";
   }
 });
+
+
+// ==========================================
+// CANCEL CUSTOMER TICKET
+// ==========================================
+
+cancelTicketBtn.addEventListener("click", async function () {
+  if (!currentRegistration || !authenticatedCustomer) {
+    alert("Please retrieve your ticket first.");
+    return;
+  }
+
+  const confirmed = confirm(
+    "Are you sure you want to cancel your ticket? This action cannot be undone."
+  );
+
+  if (!confirmed) {
+    return;
+  }
+
+  try {
+    cancelTicketBtn.disabled = true;
+    cancelTicketBtn.textContent = "Cancelling...";
+
+    cancellationMessage.hidden = true;
+
+    const result = await requestTicketCancellation(
+      currentRegistration.id,
+      authenticatedCustomer
+    );
+
+    cancellationMessage.textContent =
+      result.message || "Ticket cancelled successfully.";
+
+    cancellationMessage.style.color = "green";
+    cancellationMessage.hidden = false;
+
+  } catch (error) {
+    console.error("Ticket cancellation error:", error);
+
+    cancellationMessage.textContent = error.message;
+    cancellationMessage.style.color = "red";
+    cancellationMessage.hidden = false;
+
+    cancelTicketBtn.disabled = false;
+    cancelTicketBtn.textContent = "Cancel My Ticket";
+  }
+});
+
 
 // ==========================================
 // SIGN OUT

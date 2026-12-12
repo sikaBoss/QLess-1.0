@@ -24,15 +24,12 @@ import {
   query,
   where,
   orderBy,
-  runTransaction,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
-import {
-  generateGroupSchedule,
-  assignCustomersToGroups,
-  scheduleRegistrationsByBranch,
-  generateTicketNumber,
-} from "./ticket-scheduler.js";
+let registrationsChartInstance = null;
+let registrationAnalyticsChartInstance = null;
+let branchAnalyticsChartInstance = null;
+let groupAnalyticsChartInstance = null;
 
 // ==========================================
 // DASHBOARD NOTIFICATION MESSAGE
@@ -1365,55 +1362,49 @@ onAuthStateChanged(auth, async function (user) {
     // ==========================================
 
     async function loadRegistrations() {
-      const registrationsList = document.getElementById("registrationsList");
-
+      const registrationChartCanvas =
+        document.getElementById("registrationsChart");
       const registrationCount = document.getElementById("registrationCount");
-
       const totalRegistrations = document.getElementById("totalRegistrations");
-
       const promotionFilter = document.getElementById(
         "registrationPromotionFilter",
       );
 
       try {
-        registrationsList.innerHTML = "<p>Loading registrations...</p>";
+        if (!registrationChartCanvas) {
+          console.error("Registrations chart canvas was not found.");
+          return;
+        }
 
         // GET SELLER PROMOTIONS
-
         const promotionsRef = collection(db, "sellers", user.uid, "promotions");
-
         const promotionsSnap = await getDocs(promotionsRef);
 
-        const promotionNames = {};
         const promotionOptions = [];
 
-        promotionsSnap.forEach(function (promotionDoc) {
+        promotionsSnap.forEach((promotionDoc) => {
           const promotion = promotionDoc.data();
-
-          promotionNames[promotionDoc.id] = promotion.promotionName;
 
           promotionOptions.push({
             id: promotionDoc.id,
-            name: promotion.promotionName,
+            name: promotion.promotionName || "Unnamed Promotion",
           });
         });
 
         // POPULATE PROMOTION FILTER
+        if (promotionFilter) {
+          promotionFilter.innerHTML =
+            '<option value="all">All Promotions</option>';
 
-        promotionFilter.innerHTML =
-          '<option value="all">All Promotions</option>';
-
-        promotionOptions.forEach(function (promotion) {
-          const option = document.createElement("option");
-
-          option.value = promotion.id;
-          option.textContent = promotion.name;
-
-          promotionFilter.appendChild(option);
-        });
+          promotionOptions.forEach((promotion) => {
+            const option = document.createElement("option");
+            option.value = promotion.id;
+            option.textContent = promotion.name;
+            promotionFilter.appendChild(option);
+          });
+        }
 
         // GET CUSTOMER REGISTRATIONS
-
         const registrationsRef = collection(db, "registrations");
 
         const registrationsQuery = query(
@@ -1424,105 +1415,124 @@ onAuthStateChanged(auth, async function (user) {
 
         const registrationsSnap = await getDocs(registrationsQuery);
 
+        // Keep only the information needed for anonymous statistics.
         const registrations = [];
 
-        registrationsSnap.forEach(function (registrationDoc) {
+        registrationsSnap.forEach((registrationDoc) => {
+          const data = registrationDoc.data();
+
           registrations.push({
-            id: registrationDoc.id,
-            ...registrationDoc.data(),
+            promotionId: data.promotionId,
+            registeredAt: data.registeredAt,
           });
         });
 
         // UPDATE STATISTICS
-
         if (totalRegistrations) {
           totalRegistrations.textContent = registrations.length;
         }
 
-        registrationCount.textContent = registrations.length;
+        if (registrationCount) {
+          registrationCount.textContent = registrations.length;
+        }
 
-        // DISPLAY REGISTRATIONS
-
+        // DRAW REGISTRATION CHART
         function displayRegistrations() {
-          registrationsList.innerHTML = "";
-
-          const selectedPromotion = promotionFilter.value;
+          const selectedPromotion = promotionFilter
+            ? promotionFilter.value
+            : "all";
 
           const filteredRegistrations =
             selectedPromotion === "all"
               ? registrations
-              : registrations.filter(function (registration) {
-                  return registration.promotionId === selectedPromotion;
-                });
+              : registrations.filter(
+                  (registration) =>
+                    registration.promotionId === selectedPromotion,
+                );
 
-          if (filteredRegistrations.length === 0) {
-            registrationsList.innerHTML =
-              "<p>No customer registrations found.</p>";
+          const dailyCounts = {};
 
-            return;
+          filteredRegistrations.forEach((registration) => {
+            if (!registration.registeredAt) return;
+
+            const date = registration.registeredAt.toDate
+              ? registration.registeredAt.toDate()
+              : new Date(registration.registeredAt);
+
+            if (isNaN(date.getTime())) return;
+
+            const dateLabel = date.toLocaleDateString("en-GB");
+
+            dailyCounts[dateLabel] = (dailyCounts[dateLabel] || 0) + 1;
+          });
+
+          const sortedDates = Object.keys(dailyCounts).sort((a, b) => {
+            const [dayA, monthA, yearA] = a.split("/");
+            const [dayB, monthB, yearB] = b.split("/");
+
+            return (
+              new Date(yearA, monthA - 1, dayA) -
+              new Date(yearB, monthB - 1, dayB)
+            );
+          });
+
+          if (registrationsChartInstance) {
+            registrationsChartInstance.destroy();
           }
 
-          filteredRegistrations.forEach(function (registration) {
-            const card = document.createElement("div");
-
-            card.className = "stat-card";
-
-            const name = document.createElement("h3");
-
-            name.textContent = registration.fullName || "Unknown customer";
-
-            const phone = document.createElement("p");
-
-            phone.textContent =
-              "Phone: " + (registration.phoneNumber || "Not available");
-
-            const promotion = document.createElement("p");
-
-            promotion.textContent =
-              "Promotion: " +
-              (promotionNames[registration.promotionId] || "Unknown promotion");
-
-            const branch = document.createElement("p");
-
-            branch.textContent =
-              "Branch ID: " + (registration.branchId || "Not available");
-
-            const status = document.createElement("p");
-
-            status.textContent =
-              "Status: " + (registration.status || "Registered");
-
-            const registeredAt = document.createElement("p");
-
-            let registrationDate = "Not available";
-
-            if (registration.registeredAt && registration.registeredAt.toDate) {
-              registrationDate = registration.registeredAt
-                .toDate()
-                .toLocaleString();
-            }
-
-            registeredAt.textContent = "Registered: " + registrationDate;
-
-            card.appendChild(name);
-            card.appendChild(phone);
-            card.appendChild(promotion);
-            card.appendChild(branch);
-            card.appendChild(status);
-            card.appendChild(registeredAt);
-
-            registrationsList.appendChild(card);
-          });
+          registrationsChartInstance = new Chart(
+            registrationChartCanvas.getContext("2d"),
+            {
+              type: "line",
+              data: {
+                labels: sortedDates,
+                datasets: [
+                  {
+                    label: "Registrations",
+                    data: sortedDates.map((date) => dailyCounts[date]),
+                    borderColor: "#2563eb",
+                    backgroundColor: "rgba(37, 99, 235, 0.12)",
+                    fill: true,
+                    tension: 0.35,
+                    pointRadius: 4,
+                    pointBackgroundColor: "#2563eb",
+                  },
+                ],
+              },
+              options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                  legend: {
+                    display: true,
+                  },
+                  tooltip: {
+                    callbacks: {
+                      label: (context) => ` ${context.parsed.y} registrations`,
+                    },
+                  },
+                },
+                scales: {
+                  y: {
+                    beginAtZero: true,
+                    ticks: {
+                      precision: 0,
+                    },
+                  },
+                },
+              },
+            },
+          );
         }
 
         displayRegistrations();
 
-        promotionFilter.onchange = displayRegistrations;
+        if (promotionFilter) {
+          promotionFilter.onchange = displayRegistrations;
+        }
       } catch (error) {
         console.error("Registration loading error:", error);
-
-        registrationsList.textContent =
-          "Could not load registrations: " + error.message;
+        console.error("Could not load registration statistics.");
       }
     }
 
@@ -1558,13 +1568,11 @@ onAuthStateChanged(auth, async function (user) {
 
         function displayAnalytics() {
           const selectedPromotion = analyticsPromotionFilter.value;
-
           const selectedBranch = analyticsBranchFilter.value;
 
           // FILTER REGISTRATIONS
-
           const filteredRegistrations = analyticsRegistrations.filter(
-            function (registration) {
+            (registration) => {
               const promotionMatches =
                 selectedPromotion === "all" ||
                 registration.promotionId === selectedPromotion;
@@ -1578,8 +1586,7 @@ onAuthStateChanged(auth, async function (user) {
           );
 
           // FILTER TICKETS
-
-          const filteredTickets = analyticsTickets.filter(function (ticket) {
+          const filteredTickets = analyticsTickets.filter((ticket) => {
             const promotionMatches =
               selectedPromotion === "all" ||
               ticket.promotionId === selectedPromotion;
@@ -1590,25 +1597,26 @@ onAuthStateChanged(auth, async function (user) {
             return promotionMatches && branchMatches;
           });
 
-          // CALCULATE TOTALS
+          // CALCULATE TICKET STATISTICS
+          const servedCount = filteredTickets.filter(
+            (ticket) => ticket.status === "served",
+          ).length;
 
-          const servedTickets = filteredTickets.filter(function (ticket) {
-            return ticket.status === "served";
-          });
+          const awaitingCount = filteredTickets.filter(
+            (ticket) => ticket.status === "awaiting",
+          ).length;
 
-          const awaitingTickets = filteredTickets.filter(function (ticket) {
-            return ticket.status === "awaiting";
-          });
+          const cancelledCount = filteredTickets.filter(
+            (ticket) => ticket.status === "cancelled",
+          ).length;
 
           analyticsTotalRegistrations.textContent =
             filteredRegistrations.length;
 
-          analyticsServed.textContent = servedTickets.length;
-
-          analyticsAwaiting.textContent = awaitingTickets.length;
+          analyticsServed.textContent = servedCount;
+          analyticsAwaiting.textContent = awaitingCount;
 
           // ACTIVE PROMOTIONS
-
           const today = new Date();
 
           const todayDateString =
@@ -1618,217 +1626,135 @@ onAuthStateChanged(auth, async function (user) {
             "-" +
             String(today.getDate()).padStart(2, "0");
 
-          const activePromotions = analyticsPromotions.filter(
-            function (promotion) {
-              const promotionMatches =
-                selectedPromotion === "all" ||
-                promotion.id === selectedPromotion;
+          const activePromotions = analyticsPromotions.filter((promotion) => {
+            const promotionMatches =
+              selectedPromotion === "all" || promotion.id === selectedPromotion;
 
-              const branchMatches =
-                selectedBranch === "all" ||
-                (promotion.branchIds || []).includes(selectedBranch);
+            const branchMatches =
+              selectedBranch === "all" ||
+              (promotion.branchIds || []).includes(selectedBranch);
 
-              const promotionStartDate = promotion.promotionStartDate;
+            const promotionStartDate = promotion.promotionStartDate;
+            const promotionDays = Number(promotion.promotionDays || 1);
 
-              const promotionDays = Number(promotion.promotionDays || 1);
+            if (!promotionStartDate || promotionDays < 1) {
+              return false;
+            }
 
-              if (!promotionStartDate || promotionDays < 1) {
-                return false;
-              }
+            const startDate = new Date(promotionStartDate + "T00:00:00");
+            startDate.setDate(startDate.getDate() + promotionDays - 1);
 
-              // CALCULATE LAST SERVICE DATE
+            const lastServiceDate =
+              startDate.getFullYear() +
+              "-" +
+              String(startDate.getMonth() + 1).padStart(2, "0") +
+              "-" +
+              String(startDate.getDate()).padStart(2, "0");
 
-              const startDate = new Date(promotionStartDate + "T00:00:00");
-
-              startDate.setDate(startDate.getDate() + promotionDays - 1);
-
-              const lastServiceDate =
-                startDate.getFullYear() +
-                "-" +
-                String(startDate.getMonth() + 1).padStart(2, "0") +
-                "-" +
-                String(startDate.getDate()).padStart(2, "0");
-
-              const isCurrentlyActive =
-                todayDateString >= promotionStartDate &&
-                todayDateString <= lastServiceDate;
-
-              return promotionMatches && branchMatches && isCurrentlyActive;
-            },
-          );
+            return (
+              promotionMatches &&
+              branchMatches &&
+              todayDateString >= promotionStartDate &&
+              todayDateString <= lastServiceDate
+            );
+          });
 
           analyticsActivePromotions.textContent = activePromotions.length;
 
-          // REGISTRATION PERFORMANCE
-
-          registrationAnalytics.innerHTML = "";
+          // ==========================================
+          // REGISTRATION TREND CHART
+          // ==========================================
 
           const dailyRegistrations = {};
 
-          filteredRegistrations.forEach(function (registration) {
+          filteredRegistrations.forEach((registration) => {
             if (!registration.registeredAt) return;
 
-            const date = registration.registeredAt
-              .toDate()
-              .toLocaleDateString();
+            const date = registration.registeredAt.toDate
+              ? registration.registeredAt.toDate()
+              : new Date(registration.registeredAt);
 
-            dailyRegistrations[date] = (dailyRegistrations[date] || 0) + 1;
+            if (isNaN(date.getTime())) return;
+
+            const dateKey = [
+              date.getFullYear(),
+              String(date.getMonth() + 1).padStart(2, "0"),
+              String(date.getDate()).padStart(2, "0"),
+            ].join("-");
+
+            dailyRegistrations[dateKey] =
+              (dailyRegistrations[dateKey] || 0) + 1;
           });
 
-          const registrationDates = Object.keys(dailyRegistrations).sort(
-            function (a, b) {
-              return new Date(b) - new Date(a);
-            },
+          const registrationDates = Object.keys(dailyRegistrations).sort();
+
+          const registrationCanvas = document.getElementById(
+            "registrationAnalytics",
           );
 
-          if (registrationDates.length === 0) {
-            registrationAnalytics.textContent =
-              "No registration records available.";
-          } else {
-            registrationDates.forEach(function (date) {
-              const item = document.createElement("p");
+          if (registrationAnalyticsChartInstance) {
+            registrationAnalyticsChartInstance.destroy();
+            registrationAnalyticsChartInstance = null;
+          }
 
-              item.textContent =
-                date + ": " + dailyRegistrations[date] + " registrations";
-
-              registrationAnalytics.appendChild(item);
-            });
+          if (registrationCanvas) {
+            registrationAnalyticsChartInstance = new Chart(
+              registrationCanvas.getContext("2d"),
+              {
+                type: "line",
+                data: {
+                  labels: registrationDates,
+                  datasets: [
+                    {
+                      label: "Registrations",
+                      data: registrationDates.map(
+                        (date) => dailyRegistrations[date],
+                      ),
+                      borderColor: "#2563eb",
+                      backgroundColor: "rgba(37, 99, 235, 0.12)",
+                      fill: true,
+                      tension: 0.35,
+                      pointRadius: 4,
+                    },
+                  ],
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { display: true },
+                  },
+                  scales: {
+                    y: {
+                      beginAtZero: true,
+                      ticks: { precision: 0 },
+                    },
+                  },
+                },
+              },
+            );
           }
 
           // ==========================================
-          // BRANCH PERFORMANCE
+          // BRANCH PERFORMANCE CHART
           // ==========================================
-
-          branchAnalytics.innerHTML = "";
 
           const branchPerformance = {};
 
-          analyticsBranches.forEach(function (branch) {
+          analyticsBranches.forEach((branch) => {
+            if (selectedBranch !== "all" && branch.id !== selectedBranch) {
+              return;
+            }
+
             branchPerformance[branch.id] = {
-              name: branch.branchName,
+              name: branch.branchName || "Unnamed Branch",
               registrations: 0,
               served: 0,
               awaiting: 0,
             };
           });
 
-          // ==========================================
-          // GROUP PERFORMANCE
-          // ==========================================
-
-          groupAnalytics.innerHTML = "";
-
-          const groupPerformance = {};
-
-          filteredTickets.forEach(function (ticket) {
-            const key =
-              ticket.promotionId +
-              "_" +
-              ticket.branchId +
-              "_" +
-              ticket.groupNumber;
-
-            if (!groupPerformance[key]) {
-              groupPerformance[key] = {
-                promotionId: ticket.promotionId,
-                branchId: ticket.branchId,
-                groupNumber: ticket.groupNumber,
-                total: 0,
-                served: 0,
-                awaiting: 0,
-                serviceStart: ticket.serviceStart,
-                serviceEnd: ticket.serviceEnd,
-              };
-            }
-
-            const group = groupPerformance[key];
-
-            group.total++;
-
-            if (ticket.status === "served") {
-              group.served++;
-            }
-
-            if (ticket.status === "awaiting") {
-              group.awaiting++;
-            }
-          });
-
-          const groups = Object.values(groupPerformance);
-
-          groups.sort(function (a, b) {
-            if (a.branchId !== b.branchId) {
-              return a.branchId.localeCompare(b.branchId);
-            }
-
-            return Number(a.groupNumber) - Number(b.groupNumber);
-          });
-
-          if (groups.length === 0) {
-            groupAnalytics.textContent = "No group tickets available yet.";
-          } else {
-            groups.forEach(function (group) {
-              const branch = analyticsBranches.find(function (item) {
-                return item.id === group.branchId;
-              });
-
-              const promotion = analyticsPromotions.find(function (item) {
-                return item.id === group.promotionId;
-              });
-
-              const card = document.createElement("div");
-
-              card.className = "stat-card";
-
-              const heading = document.createElement("h3");
-
-              heading.textContent =
-                "Group " +
-                group.groupNumber +
-                " - " +
-                (branch?.branchName || "Unknown Branch");
-
-              const promotionName = document.createElement("p");
-
-              promotionName.textContent =
-                "Promotion: " +
-                (promotion?.promotionName || "Unknown Promotion");
-
-              const total = document.createElement("p");
-
-              total.textContent = "Total customers: " + group.total;
-
-              const served = document.createElement("p");
-
-              served.textContent = "Served: " + group.served;
-
-              const awaiting = document.createElement("p");
-
-              awaiting.textContent = "Awaiting service: " + group.awaiting;
-
-              const progress = document.createElement("p");
-
-              const percentage =
-                group.total > 0
-                  ? Math.round((group.served / group.total) * 100)
-                  : 0;
-
-              progress.textContent = "Group progress: " + percentage + "%";
-
-              card.appendChild(heading);
-              card.appendChild(promotionName);
-              card.appendChild(total);
-              card.appendChild(served);
-              card.appendChild(awaiting);
-              card.appendChild(progress);
-
-              groupAnalytics.appendChild(card);
-            });
-          }
-
-          // COUNT BRANCH REGISTRATIONS
-
-          filteredRegistrations.forEach(function (registration) {
+          filteredRegistrations.forEach((registration) => {
             const branch = branchPerformance[registration.branchId];
 
             if (branch) {
@@ -1836,9 +1762,7 @@ onAuthStateChanged(auth, async function (user) {
             }
           });
 
-          // COUNT BRANCH TICKETS
-
-          filteredTickets.forEach(function (ticket) {
+          filteredTickets.forEach((ticket) => {
             const branch = branchPerformance[ticket.branchId];
 
             if (!branch) return;
@@ -1852,48 +1776,94 @@ onAuthStateChanged(auth, async function (user) {
             }
           });
 
-          // DISPLAY BRANCH RESULTS
+          const displayedBranches = Object.values(branchPerformance);
 
-          const performanceList = Object.values(branchPerformance);
+          const branchCanvas = document.getElementById("branchAnalytics");
 
-          const displayedBranches =
-            selectedBranch === "all"
-              ? performanceList
-              : performanceList.filter(function (branch) {
-                  return analyticsBranches.some(function (originalBranch) {
-                    return originalBranch.id === selectedBranch;
-                  });
-                });
+          if (branchAnalyticsChartInstance) {
+            branchAnalyticsChartInstance.destroy();
+            branchAnalyticsChartInstance = null;
+          }
 
-          if (displayedBranches.length === 0) {
-            branchAnalytics.textContent =
-              "No branch performance data available.";
-          } else {
-            displayedBranches.forEach(function (branch) {
-              const card = document.createElement("div");
+          if (branchCanvas) {
+            branchAnalyticsChartInstance = new Chart(
+              branchCanvas.getContext("2d"),
+              {
+                type: "bar",
+                data: {
+                  labels: displayedBranches.map((branch) => branch.name),
+                  datasets: [
+                    {
+                      label: "Registrations",
+                      data: displayedBranches.map(
+                        (branch) => branch.registrations,
+                      ),
+                      backgroundColor: "#2563eb",
+                    },
+                    {
+                      label: "Served",
+                      data: displayedBranches.map((branch) => branch.served),
+                      backgroundColor: "#16a34a",
+                    },
+                    {
+                      label: "Awaiting",
+                      data: displayedBranches.map((branch) => branch.awaiting),
+                      backgroundColor: "#f59e0b",
+                    },
+                  ],
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { position: "bottom" },
+                  },
+                  scales: {
+                    y: {
+                      beginAtZero: true,
+                      ticks: { precision: 0 },
+                    },
+                  },
+                },
+              },
+            );
+          }
 
-              card.className = "stat-card";
+          // ==========================================
+          // TICKET STATUS DOUGHNUT CHART
+          // ==========================================
 
-              const name = document.createElement("h3");
-              name.textContent = branch.name;
+          const groupCanvas = document.getElementById("groupAnalytics");
 
-              const registrations = document.createElement("p");
-              registrations.textContent =
-                "Registrations: " + branch.registrations;
+          if (groupAnalyticsChartInstance) {
+            groupAnalyticsChartInstance.destroy();
+            groupAnalyticsChartInstance = null;
+          }
 
-              const served = document.createElement("p");
-              served.textContent = "Customers served: " + branch.served;
-
-              const awaiting = document.createElement("p");
-              awaiting.textContent = "Awaiting service: " + branch.awaiting;
-
-              card.appendChild(name);
-              card.appendChild(registrations);
-              card.appendChild(served);
-              card.appendChild(awaiting);
-
-              branchAnalytics.appendChild(card);
-            });
+          if (groupCanvas) {
+            groupAnalyticsChartInstance = new Chart(
+              groupCanvas.getContext("2d"),
+              {
+                type: "doughnut",
+                data: {
+                  labels: ["Served", "Awaiting", "Cancelled"],
+                  datasets: [
+                    {
+                      data: [servedCount, awaitingCount, cancelledCount],
+                      backgroundColor: ["#16a34a", "#f59e0b", "#dc2626"],
+                      borderWidth: 1,
+                    },
+                  ],
+                },
+                options: {
+                  responsive: true,
+                  maintainAspectRatio: false,
+                  plugins: {
+                    legend: { position: "bottom" },
+                  },
+                },
+              },
+            );
           }
         }
 
@@ -2348,6 +2318,7 @@ onAuthStateChanged(auth, async function (user) {
             analyticsTickets.push({
               id: ticketDoc.id,
               ...ticketDoc.data(),
+              promotionId: promotion.id,
             });
           });
         }
@@ -2399,11 +2370,13 @@ onAuthStateChanged(auth, async function (user) {
       } catch (error) {
         console.error("Analytics loading error:", error);
 
-        registrationAnalytics.textContent =
-          "Could not load analytics data: " + error.message;
+        showDashboardMessage(
+          "Could not load analytics data. Please refresh.",
+          "error",
+        );
       }
     }
-
+    /*
     // ==========================================
     // AUTOMATIC TICKET GENERATION
     // ==========================================
@@ -2419,174 +2392,26 @@ onAuthStateChanged(auth, async function (user) {
 
         await loadAnalyticsData();
       });
-    }
+    } */
 
     // ==========================================
-    // GET REGISTRATIONS FOR A PROMOTION
+    // INITIAL LOAD - SELLER DASHBOARD
     // ==========================================
 
-    async function getPromotionRegistrations(sellerId, promotionId) {
-      try {
-        const registrationsRef = collection(db, "registrations");
+    await Promise.all([
+      loadBranches(),
+      loadBranchCheckboxes(),
+      loadPromotions(),
+      loadRegistrations(),
+      loadAnalyticsData(),
+    ]);
 
-        const q = query(
-          registrationsRef,
-          where("promotionId", "==", promotionId),
-          where("sellerId", "==", sellerId),
-          orderBy("registeredAt", "asc"),
-        );
-
-        const snapshot = await getDocs(q);
-
-        const registrations = [];
-
-        snapshot.forEach(function (docSnapshot) {
-          registrations.push({
-            id: docSnapshot.id,
-            ...docSnapshot.data(),
-          });
-        });
-
-        return registrations;
-      } catch (error) {
-        console.error("Could not retrieve promotion registrations:", error);
-
-        throw error;
-      }
-    }
-
-    // ==========================================
-    // RESERVE A UNIQUE TICKET NUMBER
-    // ==========================================
-
-    async function saveUniqueTicket(
-      sellerId,
-      promotionId,
-      registrationId,
-      ticketData,
-    ) {
-      const ticketsRef = collection(
-        db,
-        "sellers",
-        sellerId,
-        "promotions",
-        promotionId,
-        "tickets",
-      );
-
-      const ticketAssignmentRef = doc(
-        db,
-        "sellers",
-        sellerId,
-        "promotions",
-        promotionId,
-        "ticketAssignments",
-        registrationId,
-      );
-
-      for (let attempt = 0; attempt < 20; attempt++) {
-        const ticketNumber = generateTicketNumber();
-
-        const ticketRef = doc(ticketsRef, ticketNumber);
-
-        const result = await runTransaction(db, async function (transaction) {
-          // CHECK WHETHER THIS CUSTOMER ALREADY HAS A TICKET
-
-          const assignmentSnap = await transaction.get(ticketAssignmentRef);
-
-          if (assignmentSnap.exists()) {
-            return {
-              saved: false,
-              alreadyAssigned: true,
-              ticketNumber: assignmentSnap.data().ticketNumber,
-            };
-          }
-
-          // CHECK WHETHER THE GENERATED TICKET NUMBER IS TAKEN
-
-          const ticketSnap = await transaction.get(ticketRef);
-
-          if (ticketSnap.exists()) {
-            return {
-              saved: false,
-              alreadyAssigned: false,
-            };
-          }
-
-          // SAVE THE TICKET
-
-          transaction.set(ticketRef, {
-            ...ticketData,
-            registrationId: registrationId,
-            ticketNumber: ticketNumber,
-          });
-
-          // SAVE THE CUSTOMER'S PERMANENT ASSIGNMENT
-
-          transaction.set(ticketAssignmentRef, {
-            registrationId: registrationId,
-            customerId: ticketData.customerId,
-            ticketNumber: ticketNumber,
-            branchId: ticketData.branchId,
-            groupNumber: ticketData.groupNumber,
-            createdAt: serverTimestamp(),
-          });
-
-          return {
-            saved: true,
-            alreadyAssigned: false,
-            ticketNumber: ticketNumber,
-          };
-        });
-
-        if (result.alreadyAssigned) {
-          return result;
-        }
-
-        if (result.saved) {
-          return result;
-        }
-      }
-
-      throw new Error(
-        "Could not generate a unique ticket number after 20 attempts.",
-      );
-    }
-
-    // ==========================================
-    // LOAD PROMOTIONS FOR TICKET GENERATION
-    // ==========================================
-
-    async function loadTicketPromotionOptions(sellerId) {
-      const select = document.getElementById("ticketPromotionSelect");
-
-      select.innerHTML = '<option value="">Select a promotion</option>';
-
-      try {
-        const promotionsRef = collection(db, "sellers", sellerId, "promotions");
-
-        const snapshot = await getDocs(promotionsRef);
-
-        snapshot.forEach(function (promotionDoc) {
-          const promotion = promotionDoc.data();
-
-          const option = document.createElement("option");
-
-          option.value = promotionDoc.id;
-
-          option.textContent =
-            promotion.promotionName + " (" + promotion.promoID + ")";
-
-          select.appendChild(option);
-        });
-      } catch (error) {
-        console.error("Could not load promotions:", error);
-
-        document.getElementById("ticketGenerationMessage").textContent =
-          "Could not load promotions.";
-      }
-    }
+    console.log("Seller dashboard initialized successfully.");
   } catch (error) {
     console.error("Seller dashboard initialization error:", error);
+    showDashboardMessage(
+      "Could not initialize the seller dashboard. Please refresh.",
+      "error",
+    );
   }
 });

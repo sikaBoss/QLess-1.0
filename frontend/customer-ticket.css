@@ -474,3 +474,38 @@ body {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+
+/* ==========================================
+   TICKET CANCELLATION
+========================================== */
+
+.ticket-cancellation {
+  text-align: center;
+  margin: 25px 0;
+}
+
+#cancelTicketBtn {
+  background: #dc2626;
+  color: #ffffff;
+  border: none;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+#cancelTicketBtn:hover {
+  background: #b91c1c;
+}
+
+#cancelTicketBtn:disabled {
+  background: #9ca3af;
+  cursor: not-allowed;
+}
+
+#cancellationMessage {
+  margin-top: 12px;
+  font-size: 14px;
+}

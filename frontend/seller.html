@@ -17,7 +17,6 @@
           QLess
           <span class="logo-subtitle">SELLER PORTAL</span>
         </div>
-
         <p class="menu-title">WORKSPACE</p>
 
         <nav class="sidebar-nav">
@@ -420,28 +419,6 @@
               </form>
             </div>
 
-            <!-- TICKET GENERATION -->
-            <div class="form-container ticket-generation">
-              <div class="form-heading">
-                <h3>Generate Customer Tickets</h3>
-                <p>Generate queue tickets for a selected promotion.</p>
-              </div>
-
-              <div class="form-group">
-                <label for="ticketPromotionSelect"> Select Promotion </label>
-
-                <select id="ticketPromotionSelect">
-                  <option value="">Select a promotion</option>
-                </select>
-              </div>
-
-              <button type="button" class="primary-btn" id="generateTicketsBtn">
-                Generate Tickets
-              </button>
-
-              <p id="ticketGenerationMessage" role="status"></p>
-            </div>
-
             <!-- ALL PROMOTIONS -->
             <div class="section-heading">
               <div>
@@ -488,9 +465,15 @@
               </div>
             </div>
 
-            <div id="registrationsList" class="promotion-list">
-              <p>Loading registrations...</p>
-            </div>
+            <div class="form-container chart-container">
+  <h3>Registration Overview</h3>
+  <p class="chart-description">
+    Track customer registration activity across your promotions.
+  </p>
+  <div class="chart-wrapper">
+    <canvas id="registrationsChart"></canvas>
+  </div>
+</div>
           </section>
 
           <!-- BRANCHES -->
@@ -616,30 +599,34 @@
 
             <!-- REGISTRATION PERFORMANCE -->
             <div class="form-container">
-              <h3>Registration Performance</h3>
-
-              <div id="registrationAnalytics">
-                <p>Loading registration analytics...</p>
-              </div>
-            </div>
-
+  <h3>Registration Performance</h3>
+  <p class="chart-description">
+    Monitor registrations over time.
+  </p>
+  <div class="chart-wrapper">
+    <canvas id="registrationAnalytics"></canvas>
+  </div>
+</div>
             <!-- BRANCH PERFORMANCE -->
             <div class="form-container">
-              <h3>Branch Performance</h3>
-
-              <div id="branchAnalytics">
-                <p>Loading branch analytics...</p>
-              </div>
-            </div>
-
+  <h3>Branch Performance</h3>
+  <p class="chart-description">
+    Compare registration and service performance across branches.
+  </p>
+  <div class="chart-wrapper">
+    <canvas id="branchAnalytics"></canvas>
+  </div>
+</div>
             <!-- GROUP PERFORMANCE -->
             <div class="form-container">
-              <h3>Group Performance</h3>
-
-              <div id="groupAnalytics">
-                <p>Group performance will appear here.</p>
-              </div>
-            </div>
+  <h3>Ticket Status Distribution</h3>
+  <p class="chart-description">
+    View served, awaiting and cancelled tickets.
+  </p>
+  <div class="chart-wrapper chart-wrapper-small">
+    <canvas id="groupAnalytics"></canvas>
+  </div>
+</div>
           </section>
 
           <!-- SETTINGS -->
@@ -1162,6 +1149,7 @@
       });
     </script>
 
-    <script type="module" src="seller.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script type="module" src="seller.js"></script>
   </body>
 </html>
