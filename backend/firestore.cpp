@@ -1462,10 +1462,16 @@ bool loadRegistration(
         registration.registrationMode =
             fields["registrationMode"]["stringValue"];
 
-        registration.manualRegistrationOverride =
-            fields["manualRegistrationOverride"].is_null()
-                ? ""
-                : fields["manualRegistrationOverride"]["stringValue"];
+        registration.manualRegistrationOverride = "";
+
+        if (fields.contains("manualRegistrationOverride") &&
+            fields["manualRegistrationOverride"].is_object() &&
+            fields["manualRegistrationOverride"].contains("stringValue") &&
+            fields["manualRegistrationOverride"]["stringValue"].is_string())
+        {
+            registration.manualRegistrationOverride =
+                fields["manualRegistrationOverride"]["stringValue"].get<std::string>();
+        }
 
         registration.registrationStartDate =
             fields["registrationStartDate"]["stringValue"];
