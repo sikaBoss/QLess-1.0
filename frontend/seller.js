@@ -2104,21 +2104,12 @@ onAuthStateChanged(auth, async function (user) {
           }
 
           // VALIDATE REGISTRATION SCHEDULE
+if (newRegistrationClosingTime === newRegistrationOpeningTime) {
+  message.textContent =
+    "Registration opening and closing times cannot be the same.";
 
-          if (newRegistrationStartDate > newPromotionStartDate) {
-            message.textContent =
-              "Registration cannot start after the promotion starts.";
-
-            return;
-          }
-
-          if (newRegistrationClosingTime <= newRegistrationOpeningTime) {
-            message.textContent =
-              "Registration closing time must be later than opening time.";
-
-            return;
-          }
-
+  return;
+}
           // VALIDATE SERVICE SCHEDULE
 
           if (newEndingTime <= newStartingTime) {
