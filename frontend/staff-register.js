@@ -16,6 +16,12 @@ import {
   serverTimestamp,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
+async function sendStaffVerificationEmail(staffUser) {
+  await sendEmailVerification(staffUser, {
+    url: `${window.location.origin}/staff-login.html`,
+    handleCodeInApp: false,
+  });
+}
 // ==========================================
 // HTML ELEMENTS
 // ==========================================

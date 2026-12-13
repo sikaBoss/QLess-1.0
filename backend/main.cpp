@@ -40,7 +40,8 @@ int main()
 
             if (origin == "https://qless-three.vercel.app" ||
                 origin == "http://127.0.0.1:5500" ||
-                origin == "http://localhost:5500")
+                origin == "http://localhost:5500" ||
+                origin == "http://localhost:3000")
             {
                 res.set_header("Access-Control-Allow-Origin", origin);
                 res.set_header("Access-Control-Allow-Methods",

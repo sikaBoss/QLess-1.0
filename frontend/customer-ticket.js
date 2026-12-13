@@ -1,6 +1,5 @@
 import { auth, db } from "./firebase.js";
 const BACKEND_URL = "https://qless-backend-jeex.onrender.com";
-
 import {
   signInWithEmailAndPassword,
   signOut,

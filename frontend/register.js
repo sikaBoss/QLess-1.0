@@ -92,6 +92,7 @@ countdownStatus.style.color = "#64748b";
 // ==========================================
 
 let registrationSaved = false;
+let registrationSaveInProgress = false;
 
 let selectedPromotion = null;
 
@@ -709,6 +710,23 @@ async function lookupPromotion() {
       return false;
     }
 
+    // Restore the customer's previously selected branch.
+    const savedData = localStorage.getItem(PENDING_REGISTRATION_KEY);
+
+    if (savedData) {
+      try {
+        const pending = JSON.parse(savedData);
+
+        if (
+          pending.branchId &&
+          promotionBranches.some((branch) => branch.id === pending.branchId)
+        ) {
+          branchSelect.value = pending.branchId;
+        }
+      } catch (error) {
+        console.error("Could not restore selected branch:", error);
+      }
+    }
     // Check again in case the seller closed registration
     // while branches were loading.
 
@@ -754,6 +772,33 @@ function savePendingDetails() {
   localStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify(pendingData));
 }
 
+function restorePendingDetails() {
+  const savedData = localStorage.getItem(PENDING_REGISTRATION_KEY);
+
+  if (!savedData) return;
+
+  try {
+    const pending = JSON.parse(savedData);
+
+    nameInput.value = pending.fullName || "";
+    emailInput.value = pending.email || "";
+    promoInput.value = pending.promoID || "";
+
+    nameInput.readOnly = true;
+    emailInput.readOnly = true;
+    promoInput.readOnly = true;
+
+    // Restore the branch after its options have loaded.
+    if (pending.branchId) {
+      branchSelect.value = pending.branchId;
+    }
+  } catch (error) {
+    console.error("Could not restore pending registration:", error);
+  }
+}
+
+restorePendingDetails();
+
 // ==========================================
 // SEND EMAIL VERIFICATION
 // ==========================================
@@ -774,12 +819,21 @@ async function sendVerificationEmail(user) {
 // ==========================================
 
 async function saveRegistration(user, pending) {
+  if (registrationSaved || registrationSaveInProgress) {
+    return registrationSaved;
+  }
+
+  registrationSaveInProgress = true;
+
   try {
     if (!user || !user.emailVerified) {
       showMessage("verify your email first.");
 
       return false;
     }
+
+    // Refresh the ID token to obtain the latest email verification status.
+    await user.getIdToken(true);
 
     if (user.email.toLowerCase() !== pending.email.toLowerCase()) {
       showMessage("Email does not match.");
@@ -789,8 +843,7 @@ async function saveRegistration(user, pending) {
 
     // Remember the branch selected by the customer.
 
-    const selectedBranchId = branchSelect.value;
-
+    const selectedBranchId = pending.branchId || branchSelect.value;
     // Re-check the promotion.
 
     const valid = await lookupPromotion();
@@ -854,6 +907,41 @@ async function saveRegistration(user, pending) {
       );
 
       return false;
+    }
+
+    // Check whether this customer already has an active registration.
+    const existingRegistrationQuery = query(
+      collection(db, "registrations"),
+      where("customerId", "==", user.uid),
+      where("promotionId", "==", selectedPromotion.promotionId),
+    );
+
+    const existingRegistrationSnapshot = await getDocs(
+      existingRegistrationQuery,
+    );
+
+    const hasActiveRegistration = existingRegistrationSnapshot.docs.some(
+      (registration) => registration.data().status === "registered",
+    );
+
+    if (hasActiveRegistration) {
+      registrationSaved = true;
+
+      formLocked = true;
+
+      localStorage.removeItem(PENDING_REGISTRATION_KEY);
+
+      showMessage("You are already registered for this promotion.", true);
+
+      submitBtn.textContent = "Registration Already Completed";
+
+      submitBtn.disabled = true;
+
+      setTimeout(() => {
+        window.location.href = "customer-ticket.html";
+      }, 1500);
+
+      return true;
     }
 
     const registrationData = {
@@ -928,6 +1016,8 @@ async function saveRegistration(user, pending) {
     updateRegistrationStatus();
 
     return false;
+  } finally {
+    registrationSaveInProgress = false;
   }
 }
 
