@@ -1415,7 +1415,7 @@ onAuthStateChanged(auth, async function (user) {
 
         const registrationsSnap = await getDocs(registrationsQuery);
 
-        // Keep only the information needed for anonymous statistics.
+        // Keep registration information needed for dashboard statistics.
         const registrations = [];
 
         registrationsSnap.forEach((registrationDoc) => {
@@ -1423,17 +1423,23 @@ onAuthStateChanged(auth, async function (user) {
 
           registrations.push({
             promotionId: data.promotionId,
+            branchId: data.branchId,
             registeredAt: data.registeredAt,
+            status: data.status || "registered",
           });
         });
 
         // UPDATE STATISTICS
+        const activeRegistrations = registrations.filter(
+          (registration) => registration.status === "registered",
+        );
+
         if (totalRegistrations) {
-          totalRegistrations.textContent = registrations.length;
+          totalRegistrations.textContent = activeRegistrations.length;
         }
 
         if (registrationCount) {
-          registrationCount.textContent = registrations.length;
+          registrationCount.textContent = activeRegistrations.length;
         }
 
         // DRAW REGISTRATION CHART
@@ -1570,7 +1576,17 @@ onAuthStateChanged(auth, async function (user) {
           const selectedPromotion = analyticsPromotionFilter.value;
           const selectedBranch = analyticsBranchFilter.value;
 
-          // FILTER REGISTRATIONS
+          console.log("Selected promotion:", selectedPromotion);
+          console.log("Selected branch:", selectedBranch);
+          console.log(
+            "Promotion branch IDs:",
+            analyticsPromotions.map((promotion) => ({
+              name: promotion.promotionName,
+              branchIds: promotion.branchIds,
+            })),
+          );
+
+          // FILTER ACTIVE REGISTRATIONS ONLY
           const filteredRegistrations = analyticsRegistrations.filter(
             (registration) => {
               const promotionMatches =
@@ -1581,7 +1597,9 @@ onAuthStateChanged(auth, async function (user) {
                 selectedBranch === "all" ||
                 registration.branchId === selectedBranch;
 
-              return promotionMatches && branchMatches;
+              const isRegistered = registration.status === "registered";
+
+              return promotionMatches && branchMatches && isRegistered;
             },
           );
 
@@ -1618,6 +1636,17 @@ onAuthStateChanged(auth, async function (user) {
 
           // ACTIVE PROMOTIONS
           const today = new Date();
+          console.log("Today's date:", today.toISOString());
+          console.log("Promotions loaded:", analyticsPromotions);
+
+          console.table(
+            analyticsPromotions.map((promotion) => ({
+              name: promotion.promotionName,
+              startDate: promotion.promotionStartDate,
+              days: promotion.promotionDays,
+              branchIds: JSON.stringify(promotion.branchIds),
+            })),
+          );
 
           const todayDateString =
             today.getFullYear() +
@@ -1660,6 +1689,23 @@ onAuthStateChanged(auth, async function (user) {
           });
 
           analyticsActivePromotions.textContent = activePromotions.length;
+
+          const dashboardActivePromotions =
+            document.getElementById("activePromotions");
+
+          if (dashboardActivePromotions) {
+            dashboardActivePromotions.textContent = activePromotions.length;
+          }
+
+          console.log("Active promotions found:", activePromotions.length);
+          console.log(
+            "Active promotion names:",
+            activePromotions.map((promotion) => promotion.promotionName),
+          );
+          console.log(
+            "Displayed active promotion number:",
+            analyticsActivePromotions.textContent,
+          );
 
           // ==========================================
           // REGISTRATION TREND CHART
