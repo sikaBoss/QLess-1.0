@@ -1086,9 +1086,9 @@ onAuthStateChanged(auth, async function (user) {
         return;
       }
 
-      if (registrationClosingTime <= registrationOpeningTime) {
+      if (registrationClosingTime === registrationOpeningTime) {
         showDashboardMessage(
-          "Registration closing time must be later than opening time.",
+          "Registration opening and closing times cannot be the same.",
           "error",
         );
 
