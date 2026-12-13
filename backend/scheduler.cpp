@@ -634,22 +634,45 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
         }
     }
 
-    // Validate every existing assignment against its registration.
+    // Validate existing assignments against their registrations.
+    // Ignore orphaned assignments whose registrations no longer exist.
+    // Do not delete anything from Firestore.
+
+    std::vector<TicketAssignment> validExistingAssignments;
+
     for (const TicketAssignment &assignment : existingAssignments)
     {
-        bool registrationFound = false;
-
-        for (const Registration &registration : registrations)
-        {
-            if (registration.registrationId == assignment.registrationId &&
-                registration.customerId == assignment.customerId &&
-                registration.branchId == assignment.branchId &&
-                registration.fullName == assignment.fullName &&
-                registration.email == assignment.email)
+        // Find the original registration using its document ID.
+        auto registrationIt = std::find_if(
+            registrations.begin(),
+            registrations.end(),
+            [&assignment](const Registration &registration)
             {
-                registrationFound = true;
-                break;
-            }
+                return registration.registrationId ==
+                       assignment.registrationId;
+            });
+
+        // The registration was deleted, so this is an orphaned assignment.
+        if (registrationIt == registrations.end())
+        {
+            std::cout << "Ignoring orphaned ticket assignment: "
+                      << assignment.registrationId << std::endl;
+
+            continue;
+        }
+
+        const Registration &registration = *registrationIt;
+
+        // If the registration exists, all its details must match.
+        if (registration.customerId != assignment.customerId ||
+            registration.branchId != assignment.branchId ||
+            registration.fullName != assignment.fullName ||
+            registration.email != assignment.email)
+        {
+            std::cout << "Existing ticket has mismatched registration details: "
+                      << assignment.registrationId << "\n";
+
+            return {};
         }
 
         long long assignmentDay =
@@ -687,15 +710,13 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
             return {};
         }
 
-        if (!registrationFound)
-        {
-            std::cout << "Existing ticket has invalid registration details: "
-                      << assignment.registrationId << "\n";
-
-            return {};
-        }
+        // Keep valid assignments so their tickets remain preserved.
+        validExistingAssignments.push_back(assignment);
     }
 
+    // Continue scheduling using only valid existing assignments.
+    std::vector<TicketAssignment> filteredExistingAssignments =
+        std::move(validExistingAssignments);
     // Validate participating branch IDs.
     std::set<std::string> uniqueBranchIds;
 
@@ -783,7 +804,7 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
 
         std::set<std::string> assignedRegistrationIds;
 
-        for (const TicketAssignment &assignment : existingAssignments)
+        for (const TicketAssignment &assignment : filteredExistingAssignments)
         {
             if (assignment.branchId == branchId)
             {
