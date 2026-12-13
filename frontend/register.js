@@ -759,8 +759,7 @@ function savePendingDetails() {
 // ==========================================
 
 async function sendVerificationEmail(user) {
-  const signInUrl = new URL("customer-ticket.html", window.location.href);
-
+  const signInUrl = new URL("register.html", window.location.href);
   signInUrl.searchParams.set("accountCreated", "success");
 
   const actionCodeSettings = {
@@ -910,10 +909,13 @@ async function saveRegistration(user, pending) {
     showMessage("Registration successful.", true);
 
     console.log("Registration ID:", documentReference.id);
-
     console.log("Customer UID:", user.uid);
 
     submitBtn.textContent = "Registration Completed";
+
+    setTimeout(() => {
+      window.location.href = "customer-ticket.html?accountCreated=success";
+    }, 1500);
 
     return true;
   } catch (error) {

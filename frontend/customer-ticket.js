@@ -65,16 +65,37 @@ function showError(message) {
 // FORMAT DATE AND TIME
 // ==========================================
 
+
 function formatTime(value) {
   if (!value) return "Not available";
 
-  let date;
-
+  // Handle Firestore Timestamp
   if (typeof value.toDate === "function") {
-    date = value.toDate();
-  } else {
-    date = new Date(value);
+    value = value.toDate();
   }
+
+  // Handle time strings such as "07:00" or "6:40"
+  if (typeof value === "string") {
+    const timeMatch = value.match(/^(\d{1,2}):(\d{2})$/);
+
+    if (timeMatch) {
+      let hours = Number(timeMatch[1]);
+      const minutes = Number(timeMatch[2]);
+
+      if (hours > 23 || minutes > 59) {
+        return "Not available";
+      }
+
+      const period = hours >= 12 ? "PM" : "AM";
+
+      hours = hours % 12 || 12;
+
+      return `${hours}:${String(minutes).padStart(2, "0")} ${period}`;
+    }
+  }
+
+  // Handle JavaScript Date or timestamp values
+  const date = value instanceof Date ? value : new Date(value);
 
   if (isNaN(date.getTime())) {
     return "Not available";
@@ -82,12 +103,12 @@ function formatTime(value) {
 
   return date.toLocaleTimeString("en-GH", {
     hour: "numeric",
-
     minute: "2-digit",
-
     hour12: true,
+    timeZone: "Africa/Accra",
   });
 }
+
 
 // ==========================================
 // GENERATE CUSTOMER TICKET QR CODE
