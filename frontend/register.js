@@ -195,27 +195,21 @@ function createLocalDateTime(dateString, timeString) {
 
 function checkAutomaticRegistration(promotion) {
   const today = getTodayDateString();
-
   const currentMinutes = getCurrentTimeInMinutes();
 
   const registrationStartDate = promotion.registrationStartDate;
-
   const promotionStartDate = promotion.promotionStartDate;
-
   const promotionDays = Number(promotion.promotionDays);
 
   const openingTime = promotion.registrationOpeningTime;
-
   const closingTime = promotion.registrationClosingTime;
 
   const openingMinutes = getTimeInMinutes(openingTime);
-
   const closingMinutes = getTimeInMinutes(closingTime);
 
   const policy = promotion.registrationEndPolicy;
 
   // Validate schedule information.
-
   if (
     !registrationStartDate ||
     !promotionStartDate ||
@@ -223,7 +217,7 @@ function checkAutomaticRegistration(promotion) {
     promotionDays < 1 ||
     openingMinutes === null ||
     closingMinutes === null ||
-    closingMinutes <= openingMinutes ||
+    openingMinutes === closingMinutes ||
     !["promotionStart", "lastButOneDay"].includes(policy)
   ) {
     return {
@@ -243,8 +237,6 @@ function checkAutomaticRegistration(promotion) {
 
   const lastServiceDate = addDaysToDate(promotionStartDate, promotionDays - 1);
 
-  // Decide the final date on which registration is allowed.
-
   let finalRegistrationDate;
 
   if (policy === "promotionStart") {
@@ -253,18 +245,39 @@ function checkAutomaticRegistration(promotion) {
     finalRegistrationDate = addDaysToDate(lastServiceDate, -1);
   }
 
-  // Check whether the registration period has ended.
+  const overnight = openingMinutes > closingMinutes;
 
-  if (today > finalRegistrationDate) {
+  // Determine whether the current time is inside the window.
+  const withinHours = overnight
+    ? currentMinutes >= openingMinutes || currentMinutes < closingMinutes
+    : currentMinutes >= openingMinutes && currentMinutes < closingMinutes;
+
+  // After midnight, an overnight session belongs to yesterday.
+  const effectiveRegistrationDate =
+    overnight && currentMinutes < closingMinutes
+      ? addDaysToDate(today, -1)
+      : today;
+
+  // Check whether the current registration session is valid.
+  if (
+    withinHours &&
+    effectiveRegistrationDate >= registrationStartDate &&
+    effectiveRegistrationDate <= finalRegistrationDate
+  ) {
+    const closingDate =
+      overnight && currentMinutes >= openingMinutes
+        ? addDaysToDate(today, 1)
+        : today;
+
     return {
-      open: false,
-      permanent: true,
-      reason: "Registration for this promotion has ended.",
+      open: true,
+      permanent: false,
+      reason: "Registration is currently open.",
+      nextChange: createLocalDateTime(closingDate, closingTime),
     };
   }
 
-  // Check whether registration has started yet.
-
+  // Registration has not started yet.
   if (today < registrationStartDate) {
     return {
       open: false,
@@ -274,45 +287,32 @@ function checkAutomaticRegistration(promotion) {
     };
   }
 
-  // Check today's registration opening time.
+  // Determine the next registration opening date.
+  let nextOpeningDate;
 
   if (currentMinutes < openingMinutes) {
-    return {
-      open: false,
-      permanent: false,
-      reason: "Registration has not opened for today.",
-      nextChange: createLocalDateTime(today, openingTime),
-    };
+    nextOpeningDate = today;
+  } else {
+    nextOpeningDate = addDaysToDate(today, 1);
   }
 
-  // Check today's registration closing time.
-
-  if (currentMinutes >= closingMinutes) {
-    const nextDate = addDaysToDate(today, 1);
-
-    if (nextDate > finalRegistrationDate) {
-      return {
-        open: false,
-        permanent: true,
-        reason: "Registration for this promotion has ended.",
-      };
-    }
-
+  // Registration period has ended.
+  if (
+    today > finalRegistrationDate ||
+    nextOpeningDate > finalRegistrationDate
+  ) {
     return {
       open: false,
-      permanent: false,
-      reason: "Registration for today has closed.",
-      nextChange: createLocalDateTime(nextDate, openingTime),
+      permanent: true,
+      reason: "Registration for this promotion has ended.",
     };
   }
-
-  // Registration is currently open.
 
   return {
-    open: true,
+    open: false,
     permanent: false,
-    reason: "Registration is currently open.",
-    nextChange: createLocalDateTime(today, closingTime),
+    reason: "Registration has not opened for today.",
+    nextChange: createLocalDateTime(nextOpeningDate, openingTime),
   };
 }
 
