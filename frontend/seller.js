@@ -1811,6 +1811,10 @@ onAuthStateChanged(auth, async function (user) {
             (ticket) => ticket.status === "cancelled",
           ).length;
 
+         document.getElementById(
+            "analyticsCancelledRegistrations",
+          ).textContent = cancelledCount;
+
           analyticsTotalRegistrations.textContent =
             filteredRegistrations.length;
 
