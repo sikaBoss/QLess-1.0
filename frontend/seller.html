@@ -5,7 +5,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 
     <title>QLess | Seller Dashboard</title>
-
+<!-- QLess PWA -->
+<link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#2563eb">
+<link rel="apple-touch-icon" href="./images/pwa/apple-touch-icon.png">
+<link rel="icon" type="image/png" href="./images/pwa/favicon.png">
     <link rel="stylesheet" href="seller.css" />
   </head>
 
@@ -1199,5 +1203,19 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script type="module" src="seller.js"></script>
+    <script>
+  if ("serviceWorker" in navigator) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker
+        .register("./sw.js")
+        .then(function () {
+          console.log("QLess service worker registered.");
+        })
+        .catch(function (error) {
+          console.error("QLess service worker registration failed:", error);
+        });
+    });
+  }
+</script>
   </body>
 </html>
