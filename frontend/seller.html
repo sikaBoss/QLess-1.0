@@ -621,36 +621,45 @@
                 <h3>Cancelled Registrations</h3>
                 <p id="analyticsCancelledRegistrations">0</p>
               </div>
-              
-            <!-- REGISTRATION PERFORMANCE -->
-            <div class="form-container">
-              <h3>Registration Performance</h3>
-              <p class="chart-description">Monitor registrations over time.</p>
-              <div class="chart-wrapper">
-                <canvas id="registrationAnalytics"></canvas>
-              </div>
             </div>
-            <!-- BRANCH PERFORMANCE -->
-            <div class="form-container">
-              <h3>Branch Performance</h3>
-              <p class="chart-description">
-                Compare registration and service performance across branches.
-              </p>
-              <div class="chart-wrapper">
-                <canvas id="branchAnalytics"></canvas>
-              </div>
-            </div>
-            <!-- GROUP PERFORMANCE -->
-            <div class="form-container">
-              <h3>Ticket Status Distribution</h3>
-              <p class="chart-description">
-                View served, awaiting and cancelled tickets.
-              </p>
-              <div class="chart-wrapper chart-wrapper-small">
-                <canvas id="groupAnalytics"></canvas>
-              </div>
-            </div>
-          </section>
+            
+<!-- REGISTRATION PERFORMANCE -->
+<div class="analytics-chart-grid">
+
+  <div class="form-container analytics-chart-wide">
+    <h3>Registration Performance</h3>
+    <p class="chart-description">
+      Monitor registrations over time.
+    </p>
+    <div class="chart-wrapper">
+      <canvas id="registrationAnalytics"></canvas>
+    </div>
+  </div>
+
+  <!-- BRANCH PERFORMANCE -->
+  <div class="form-container">
+    <h3>Branch Performance</h3>
+    <p class="chart-description">
+      Compare registration and service performance across branches.
+    </p>
+    <div class="chart-wrapper">
+      <canvas id="branchAnalytics"></canvas>
+    </div>
+  </div>
+
+  <!-- GROUP PERFORMANCE -->
+  <div class="form-container">
+    <h3>Ticket Status Distribution</h3>
+    <p class="chart-description">
+      View served, awaiting and cancelled tickets.
+    </p>
+    <div class="chart-wrapper chart-wrapper-small">
+      <canvas id="groupAnalytics"></canvas>
+    </div>
+  </div>
+
+</div>
+</section>
 
           <!-- SETTINGS -->
           <section class="page" id="settings">
