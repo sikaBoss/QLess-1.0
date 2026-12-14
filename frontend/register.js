@@ -796,9 +796,8 @@ function restorePendingDetails() {
     console.error("Could not restore pending registration:", error);
   }
 }
-
-restorePendingDetails();
-
+// Do not automatically restore old pending details.
+// restoreRegistration() handles the correct pending account after sign-in.
 // ==========================================
 // SEND EMAIL VERIFICATION
 // ==========================================
