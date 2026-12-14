@@ -881,6 +881,180 @@ onAuthStateChanged(auth, async function (user) {
     }
 
     // ==========================================
+    // UPCOMING AND ACTIVE PROMOTIONS
+    // ==========================================
+
+    async function loadUpcomingActiveRegistrations() {
+      const resultsContainer = document.getElementById(
+        "upcomingActiveRegistrationsList",
+      );
+
+      resultsContainer.innerHTML = "<p>Loading promotions...</p>";
+
+      try {
+        // LOAD PROMOTIONS
+        const promotionsRef = collection(db, "sellers", user.uid, "promotions");
+
+        const promotionsSnap = await getDocs(promotionsRef);
+
+        // LOAD REGISTRATIONS
+        const registrationsRef = collection(db, "registrations");
+
+        const registrationsQuery = query(
+          registrationsRef,
+          where("sellerId", "==", user.uid),
+        );
+
+        const registrationsSnap = await getDocs(registrationsQuery);
+
+        const registrations = [];
+
+        registrationsSnap.forEach((registrationDoc) => {
+          registrations.push(registrationDoc.data());
+        });
+
+        // GET TODAY'S DATE
+        const today = new Date();
+
+        const todayString =
+          today.getFullYear() +
+          "-" +
+          String(today.getMonth() + 1).padStart(2, "0") +
+          "-" +
+          String(today.getDate()).padStart(2, "0");
+
+        const upcomingPromotions = [];
+        const activePromotions = [];
+
+        promotionsSnap.forEach((promotionDoc) => {
+          const promotion = promotionDoc.data();
+
+          const startDate = promotion.promotionStartDate;
+          const days = Number(promotion.promotionDays || 1);
+
+          if (!startDate || days < 1) return;
+
+          const start = new Date(startDate + "T00:00:00");
+
+          if (isNaN(start.getTime())) return;
+
+          const end = new Date(start);
+          end.setDate(end.getDate() + days - 1);
+
+          const endString =
+            end.getFullYear() +
+            "-" +
+            String(end.getMonth() + 1).padStart(2, "0") +
+            "-" +
+            String(end.getDate()).padStart(2, "0");
+
+          const registrationCount = registrations.filter(
+            (registration) =>
+              registration.promotionId === promotionDoc.id &&
+              registration.status === "registered",
+          ).length;
+
+          const promotionInfo = {
+            id: promotionDoc.id,
+            name: promotion.promotionName || "Unnamed Promotion",
+            startDate,
+            endDate: endString,
+            registrationCount,
+          };
+
+          if (todayString < startDate) {
+            upcomingPromotions.push(promotionInfo);
+          } else if (todayString <= endString) {
+            activePromotions.push(promotionInfo);
+          }
+        });
+
+        // DISPLAY RESULTS
+        resultsContainer.innerHTML = "";
+
+        function createPromotionCard(promotion, status) {
+          const card = document.createElement("div");
+          card.className = "stat-card";
+
+          const name = document.createElement("h3");
+          name.textContent = promotion.name;
+
+          const statusText = document.createElement("p");
+          statusText.textContent = "Status: " + status;
+
+          const dates = document.createElement("p");
+          dates.textContent =
+            "Service Dates: " +
+            promotion.startDate +
+            " to " +
+            promotion.endDate;
+
+          const count = document.createElement("p");
+          count.textContent =
+            "Active Registrations: " + promotion.registrationCount;
+
+          card.appendChild(name);
+          card.appendChild(statusText);
+          card.appendChild(dates);
+          card.appendChild(count);
+
+          resultsContainer.appendChild(card);
+        }
+
+        // UPCOMING PROMOTIONS
+        const upcomingHeading = document.createElement("h3");
+        upcomingHeading.textContent = "Upcoming Promotions";
+        resultsContainer.appendChild(upcomingHeading);
+
+        if (upcomingPromotions.length === 0) {
+          const empty = document.createElement("p");
+          empty.textContent = "No upcoming promotions.";
+          resultsContainer.appendChild(empty);
+        } else {
+          upcomingPromotions.forEach((promotion) => {
+            createPromotionCard(promotion, "Upcoming");
+          });
+        }
+
+        // ACTIVE PROMOTIONS
+        const activeHeading = document.createElement("h3");
+        activeHeading.textContent = "Active Promotions";
+        resultsContainer.appendChild(activeHeading);
+
+        if (activePromotions.length === 0) {
+          const empty = document.createElement("p");
+          empty.textContent = "No active promotions.";
+          resultsContainer.appendChild(empty);
+        } else {
+          activePromotions.forEach((promotion) => {
+            createPromotionCard(promotion, "Active");
+          });
+        }
+      } catch (error) {
+        console.error("Upcoming and active promotions error:", error);
+
+        resultsContainer.innerHTML =
+          "<p>Could not load upcoming and active promotions.</p>";
+      }
+    }
+
+    // OPEN UPCOMING AND ACTIVE REGISTRATIONS
+    document
+      .getElementById("upcomingActiveRegistrationsBtn")
+      .addEventListener("click", async function () {
+        document.getElementById("upcomingActiveRegistrations").hidden = false;
+
+        await loadUpcomingActiveRegistrations();
+      });
+
+    // CLOSE UPCOMING AND ACTIVE REGISTRATIONS
+    document
+      .getElementById("closeUpcomingActiveRegistrations")
+      .addEventListener("click", function () {
+        document.getElementById("upcomingActiveRegistrations").hidden = true;
+      });
+
+    // ==========================================
     // ADD BRANCH
     // ==========================================
 
@@ -1450,13 +1624,17 @@ onAuthStateChanged(auth, async function (user) {
 
           const filteredRegistrations =
             selectedPromotion === "all"
-              ? registrations
+              ? registrations.filter(
+                  (registration) => registration.status === "registered",
+                )
               : registrations.filter(
                   (registration) =>
-                    registration.promotionId === selectedPromotion,
+                    registration.promotionId === selectedPromotion &&
+                    registration.status === "registered",
                 );
 
-          const dailyCounts = {};
+          // GROUP REGISTRATIONS BY HOUR
+          const hourlyCounts = {};
 
           filteredRegistrations.forEach((registration) => {
             if (!registration.registeredAt) return;
@@ -1467,23 +1645,17 @@ onAuthStateChanged(auth, async function (user) {
 
             if (isNaN(date.getTime())) return;
 
-            const dateLabel = date.toLocaleDateString("en-GB");
+            const hour = String(date.getHours()).padStart(2, "0") + ":00";
 
-            dailyCounts[dateLabel] = (dailyCounts[dateLabel] || 0) + 1;
+            hourlyCounts[hour] = (hourlyCounts[hour] || 0) + 1;
           });
 
-          const sortedDates = Object.keys(dailyCounts).sort((a, b) => {
-            const [dayA, monthA, yearA] = a.split("/");
-            const [dayB, monthB, yearB] = b.split("/");
-
-            return (
-              new Date(yearA, monthA - 1, dayA) -
-              new Date(yearB, monthB - 1, dayB)
-            );
-          });
+          // SORT HOURS CHRONOLOGICALLY
+          const sortedTimes = Object.keys(hourlyCounts).sort();
 
           if (registrationsChartInstance) {
             registrationsChartInstance.destroy();
+            registrationsChartInstance = null;
           }
 
           registrationsChartInstance = new Chart(
@@ -1491,11 +1663,11 @@ onAuthStateChanged(auth, async function (user) {
             {
               type: "line",
               data: {
-                labels: sortedDates,
+                labels: sortedTimes,
                 datasets: [
                   {
                     label: "Registrations",
-                    data: sortedDates.map((date) => dailyCounts[date]),
+                    data: sortedTimes.map((time) => hourlyCounts[time]),
                     borderColor: "#2563eb",
                     backgroundColor: "rgba(37, 99, 235, 0.12)",
                     fill: true,
@@ -1519,10 +1691,21 @@ onAuthStateChanged(auth, async function (user) {
                   },
                 },
                 scales: {
+                  x: {
+                    title: {
+                      display: true,
+                      text: "Registration Time",
+                    },
+                  },
                   y: {
                     beginAtZero: true,
+                    title: {
+                      display: true,
+                      text: "Number of Registrations",
+                    },
                     ticks: {
                       precision: 0,
+                      stepSize: 1,
                     },
                   },
                 },
@@ -1688,13 +1871,13 @@ onAuthStateChanged(auth, async function (user) {
             );
           });
 
-          analyticsActivePromotions.textContent = activePromotions.length;
+          analyticsActivePromotions.textContent = analyticsPromotions.length;
 
           const dashboardActivePromotions =
             document.getElementById("activePromotions");
 
           if (dashboardActivePromotions) {
-            dashboardActivePromotions.textContent = activePromotions.length;
+            dashboardActivePromotions.textContent = analyticsPromotions.length;
           }
 
           console.log("Active promotions found:", activePromotions.length);
@@ -1711,7 +1894,11 @@ onAuthStateChanged(auth, async function (user) {
           // REGISTRATION TREND CHART
           // ==========================================
 
-          const dailyRegistrations = {};
+          // ==========================================
+          // REGISTRATION TIME CHART
+          // ==========================================
+
+          const hourlyRegistrations = {};
 
           filteredRegistrations.forEach((registration) => {
             if (!registration.registeredAt) return;
@@ -1722,17 +1909,12 @@ onAuthStateChanged(auth, async function (user) {
 
             if (isNaN(date.getTime())) return;
 
-            const dateKey = [
-              date.getFullYear(),
-              String(date.getMonth() + 1).padStart(2, "0"),
-              String(date.getDate()).padStart(2, "0"),
-            ].join("-");
+            const hour = String(date.getHours()).padStart(2, "0") + ":00";
 
-            dailyRegistrations[dateKey] =
-              (dailyRegistrations[dateKey] || 0) + 1;
+            hourlyRegistrations[hour] = (hourlyRegistrations[hour] || 0) + 1;
           });
 
-          const registrationDates = Object.keys(dailyRegistrations).sort();
+          const registrationTimes = Object.keys(hourlyRegistrations).sort();
 
           const registrationCanvas = document.getElementById(
             "registrationAnalytics",
@@ -1749,12 +1931,12 @@ onAuthStateChanged(auth, async function (user) {
               {
                 type: "line",
                 data: {
-                  labels: registrationDates,
+                  labels: registrationTimes,
                   datasets: [
                     {
                       label: "Registrations",
-                      data: registrationDates.map(
-                        (date) => dailyRegistrations[date],
+                      data: registrationTimes.map(
+                        (time) => hourlyRegistrations[time],
                       ),
                       borderColor: "#2563eb",
                       backgroundColor: "rgba(37, 99, 235, 0.12)",
@@ -1771,9 +1953,22 @@ onAuthStateChanged(auth, async function (user) {
                     legend: { display: true },
                   },
                   scales: {
+                    x: {
+                      title: {
+                        display: true,
+                        text: "Registration Time",
+                      },
+                    },
                     y: {
                       beginAtZero: true,
-                      ticks: { precision: 0 },
+                      title: {
+                        display: true,
+                        text: "Number of Registrations",
+                      },
+                      ticks: {
+                        precision: 0,
+                        stepSize: 1,
+                      },
                     },
                   },
                 },
@@ -2104,12 +2299,12 @@ onAuthStateChanged(auth, async function (user) {
           }
 
           // VALIDATE REGISTRATION SCHEDULE
-if (newRegistrationClosingTime === newRegistrationOpeningTime) {
-  message.textContent =
-    "Registration opening and closing times cannot be the same.";
+          if (newRegistrationClosingTime === newRegistrationOpeningTime) {
+            message.textContent =
+              "Registration opening and closing times cannot be the same.";
 
-  return;
-}
+            return;
+          }
           // VALIDATE SERVICE SCHEDULE
 
           if (newEndingTime <= newStartingTime) {
@@ -2413,23 +2608,6 @@ if (newRegistrationClosingTime === newRegistrationOpeningTime) {
         );
       }
     }
-    /*
-    // ==========================================
-    // AUTOMATIC TICKET GENERATION
-    // ==========================================
-
-    const generateTicketsButton = document.getElementById("generateTicketsBtn");
-
-    if (generateTicketsButton) {
-      generateTicketsButton.addEventListener("click", async function () {
-        const message = document.getElementById("ticketGenerationMessage");
-
-        message.textContent =
-          "Tickets are generated automatically after customer registration. Please refresh the dashboard shortly.";
-
-        await loadAnalyticsData();
-      });
-    } */
 
     // ==========================================
     // INITIAL LOAD - SELLER DASHBOARD

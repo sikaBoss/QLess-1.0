@@ -132,11 +132,11 @@
 
               <div class="stat-card">
                 <div class="stat-card-top">
-                  <p>Active Promotions</p>
+                  <p>Total Promotions</p>
                   <span class="stat-icon">●</span>
                 </div>
                 <h2 id="activePromotions">0</h2>
-                <small>Currently active promotions</small>
+                <small>Currently all promotions</small>
               </div>
             </div>
 
@@ -419,18 +419,44 @@
               </form>
             </div>
 
-            <!-- ALL PROMOTIONS -->
-            <div class="section-heading">
-              <div>
-                <h3>All Promotions</h3>
-                <p>View and manage your created promotions.</p>
-              </div>
-            </div>
+<!-- ALL PROMOTIONS -->
+<div class="section-heading">
+  <div>
+    <h3>All Promotions</h3>
+    <p>View and manage your created promotions.</p>
+  </div>
+</div>
 
-            <div id="allPromotions" class="promotion-list">
-              <p>No promotions created yet.</p>
-            </div>
-          </section>
+<div class="promotion-actions">
+  <button type="button" id="upcomingActiveRegistrationsBtn">
+    Upcoming & Active Registrations
+  </button>
+</div>
+
+<!-- UPCOMING AND ACTIVE REGISTRATIONS -->
+<div id="upcomingActiveRegistrations" hidden>
+  <div class="section-heading">
+    <div>
+      <h3>Upcoming & Active Registrations</h3>
+      <p>Monitor customer registrations for your upcoming and ongoing promotions.</p>
+    </div>
+
+    <button type="button" id="closeUpcomingActiveRegistrations">
+      Close
+    </button>
+  </div>
+
+  <div id="upcomingActiveRegistrationsList" class="promotion-list">
+    <p>Loading promotions...</p>
+  </div>
+</div>
+
+<div id="allPromotions" class="promotion-list">
+  <p>No promotions created yet.</p>
+</div>
+
+</section>
+
 
           <!-- REGISTRATIONS -->
           <section class="page" id="registrations">
@@ -466,14 +492,14 @@
             </div>
 
             <div class="form-container chart-container">
-  <h3>Registration Overview</h3>
-  <p class="chart-description">
-    Track customer registration activity across your promotions.
-  </p>
-  <div class="chart-wrapper">
-    <canvas id="registrationsChart"></canvas>
-  </div>
-</div>
+              <h3>Registration Overview</h3>
+              <p class="chart-description">
+                Track customer registration activity across your promotions.
+              </p>
+              <div class="chart-wrapper">
+                <canvas id="registrationsChart"></canvas>
+              </div>
+            </div>
           </section>
 
           <!-- BRANCHES -->
@@ -599,34 +625,32 @@
 
             <!-- REGISTRATION PERFORMANCE -->
             <div class="form-container">
-  <h3>Registration Performance</h3>
-  <p class="chart-description">
-    Monitor registrations over time.
-  </p>
-  <div class="chart-wrapper">
-    <canvas id="registrationAnalytics"></canvas>
-  </div>
-</div>
+              <h3>Registration Performance</h3>
+              <p class="chart-description">Monitor registrations over time.</p>
+              <div class="chart-wrapper">
+                <canvas id="registrationAnalytics"></canvas>
+              </div>
+            </div>
             <!-- BRANCH PERFORMANCE -->
             <div class="form-container">
-  <h3>Branch Performance</h3>
-  <p class="chart-description">
-    Compare registration and service performance across branches.
-  </p>
-  <div class="chart-wrapper">
-    <canvas id="branchAnalytics"></canvas>
-  </div>
-</div>
+              <h3>Branch Performance</h3>
+              <p class="chart-description">
+                Compare registration and service performance across branches.
+              </p>
+              <div class="chart-wrapper">
+                <canvas id="branchAnalytics"></canvas>
+              </div>
+            </div>
             <!-- GROUP PERFORMANCE -->
             <div class="form-container">
-  <h3>Ticket Status Distribution</h3>
-  <p class="chart-description">
-    View served, awaiting and cancelled tickets.
-  </p>
-  <div class="chart-wrapper chart-wrapper-small">
-    <canvas id="groupAnalytics"></canvas>
-  </div>
-</div>
+              <h3>Ticket Status Distribution</h3>
+              <p class="chart-description">
+                View served, awaiting and cancelled tickets.
+              </p>
+              <div class="chart-wrapper chart-wrapper-small">
+                <canvas id="groupAnalytics"></canvas>
+              </div>
+            </div>
           </section>
 
           <!-- SETTINGS -->
@@ -1150,6 +1174,6 @@
     </script>
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-<script type="module" src="seller.js"></script>
+    <script type="module" src="seller.js"></script>
   </body>
 </html>

@@ -1296,3 +1296,154 @@ button:disabled {
     width: 100%;
   }
 }
+
+/* =========================================
+   UPCOMING & ACTIVE REGISTRATIONS
+========================================= */
+
+.promotion-actions {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 22px;
+}
+
+#upcomingActiveRegistrationsBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 12px 18px;
+  background: var(--primary);
+  color: var(--white);
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 700;
+  transition: background 0.2s, transform 0.2s;
+}
+
+#upcomingActiveRegistrationsBtn:hover {
+  background: var(--primary-dark);
+}
+
+#upcomingActiveRegistrationsBtn:active {
+  transform: scale(0.98);
+}
+
+/* RESULTS CONTAINER */
+
+#upcomingActiveRegistrations {
+  margin-bottom: 30px;
+  padding: 22px;
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 3px 12px rgba(23, 37, 84, 0.035);
+}
+
+#upcomingActiveRegistrations .section-heading {
+  padding-bottom: 17px;
+  border-bottom: 1px solid var(--border);
+}
+
+#upcomingActiveRegistrations .section-heading h3 {
+  color: var(--navy);
+  font-size: 19px;
+}
+
+#closeUpcomingActiveRegistrations {
+  min-height: 38px;
+  padding: 9px 15px;
+  background: #edf1f6;
+  color: #435168;
+  border: none;
+  border-radius: 7px;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+#closeUpcomingActiveRegistrations:hover {
+  background: #dfe6ef;
+}
+
+/* PROMOTION CARDS */
+
+#upcomingActiveRegistrationsList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 15px;
+  margin-top: 18px;
+}
+
+#upcomingActiveRegistrationsList > h3 {
+  grid-column: 1 / -1;
+  margin-top: 12px;
+  color: var(--navy);
+  font-size: 16px;
+}
+
+#upcomingActiveRegistrationsList > p {
+  grid-column: 1 / -1;
+  padding: 13px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+#upcomingActiveRegistrationsList .stat-card {
+  border-left: 4px solid var(--primary);
+  padding: 20px;
+}
+
+#upcomingActiveRegistrationsList .stat-card h3 {
+  margin-bottom: 13px;
+  color: var(--navy);
+  font-size: 16px;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+#upcomingActiveRegistrationsList .stat-card p {
+  margin-top: 9px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+
+#upcomingActiveRegistrationsList .stat-card p:last-child {
+  margin-top: 15px;
+  padding: 11px;
+  background: #edf4ff;
+  color: var(--primary-dark);
+  border-radius: 7px;
+  font-weight: 700;
+}
+
+/* MOBILE RESPONSIVENESS */
+
+@media (max-width: 600px) {
+  .promotion-actions {
+    width: 100%;
+  }
+
+  #upcomingActiveRegistrationsBtn {
+    width: 100%;
+  }
+
+  #upcomingActiveRegistrations {
+    padding: 15px;
+  }
+
+  #upcomingActiveRegistrationsList {
+    grid-template-columns: 1fr;
+  }
+
+  #upcomingActiveRegistrations .section-heading {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  #closeUpcomingActiveRegistrations {
+    width: 100%;
+  }
+}

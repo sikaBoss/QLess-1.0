@@ -1,7 +1,10 @@
+const BACKEND_URL = "https://qless-backend-jeex.onrender.com";
+
 import { auth, db } from "./firebase.js";
 
 import {
   createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
   sendEmailVerification,
   onAuthStateChanged,
   reload,
@@ -105,6 +108,7 @@ let registrationClosed = true;
 let promotionListener = null;
 
 let branchLoadedFor = null;
+let branchLoadPromise = null;
 
 let formLocked = false;
 
@@ -476,8 +480,21 @@ function startRegistrationStatusUpdates() {
 // LOAD PROMOTION BRANCHES
 // ==========================================
 
-async function loadPromotionBranches() {
+function loadPromotionBranches() {
+  if (branchLoadPromise) {
+    return branchLoadPromise;
+  }
+
+  branchLoadPromise = loadPromotionBranchesOnce().finally(function () {
+    branchLoadPromise = null;
+  });
+
+  return branchLoadPromise;
+}
+
+async function loadPromotionBranchesOnce() {
   try {
+    // Clear old options and branch data.
     branchSelect.innerHTML = '<option value="">Select a branch</option>';
 
     branchSelect.required = false;
@@ -498,6 +515,9 @@ async function loadPromotionBranches() {
       return false;
     }
 
+    // Remove duplicate branch IDs from the promotion data.
+    const uniqueBranchIds = [...new Set(selectedPromotion.branchIds)];
+
     const branchesRef = collection(
       db,
       "sellers",
@@ -507,8 +527,15 @@ async function loadPromotionBranches() {
 
     const branchesSnap = await getDocs(branchesRef);
 
+    const addedBranchIds = new Set();
+
     branchesSnap.forEach(function (branchDoc) {
-      if (selectedPromotion.branchIds.includes(branchDoc.id)) {
+      if (
+        uniqueBranchIds.includes(branchDoc.id) &&
+        !addedBranchIds.has(branchDoc.id)
+      ) {
+        addedBranchIds.add(branchDoc.id);
+
         const branch = branchDoc.data();
 
         promotionBranches.push({
@@ -813,6 +840,33 @@ async function sendVerificationEmail(user) {
   await sendEmailVerification(user, actionCodeSettings);
 }
 
+function showAvailableBranches(availableBranches) {
+  branchSelect.innerHTML =
+    '<option value="">Select an available branch</option>';
+
+  promotionBranches = [];
+
+  availableBranches.forEach(function (branch) {
+    promotionBranches.push({
+      id: branch.branchId,
+      branchName: branch.branchName,
+      branchAddress: branch.branchAddress,
+    });
+
+    const option = document.createElement("option");
+
+    option.value = branch.branchId;
+    option.textContent = branch.branchName + " - " + branch.branchAddress;
+
+    branchSelect.appendChild(option);
+  });
+
+  branchGroup.hidden = false;
+  branchSelect.required = true;
+  branchSelect.disabled = false;
+  branchSelect.value = "";
+}
+
 // ==========================================
 // SAVE CUSTOMER REGISTRATION
 // ==========================================
@@ -826,36 +880,29 @@ async function saveRegistration(user, pending) {
 
   try {
     if (!user || !user.emailVerified) {
-      showMessage("verify your email first.");
-
+      showMessage("Please verify your email first.");
       return false;
     }
 
-    // Refresh the ID token to obtain the latest email verification status.
     await user.getIdToken(true);
 
     if (user.email.toLowerCase() !== pending.email.toLowerCase()) {
       showMessage("Email does not match.");
-
       return false;
     }
 
-    // Remember the branch selected by the customer.
-
-    const selectedBranchId = pending.branchId || branchSelect.value;
-    // Re-check the promotion.
+    // Use the customer's current selection, not an old saved selection.
+    const selectedBranchId = branchSelect.value || pending.branchId;
 
     const valid = await lookupPromotion();
 
     if (!valid) {
       updateRegistrationStatus();
-
-      return;
+      return false;
     }
 
-    // Restore the customer's branch selection.
-
-    branchSelect.value = selectedBranchId;
+    // Restore the selected branch after checking the promotion.
+    branchSelect.value = selectedBranchId || "";
 
     if (
       !selectedBranchId ||
@@ -863,25 +910,20 @@ async function saveRegistration(user, pending) {
         return branch.id === selectedBranchId;
       })
     ) {
-      showMessage("Branch not available. Select new branch.");
-
+      showMessage("Please select an available branch.");
       updateRegistrationStatus();
-
       return false;
     }
-    // Get the latest promotion data from Firestore.
 
     const latestPromotionSnap = await getDoc(selectedPromotion.ref);
 
     if (!latestPromotionSnap.exists()) {
       showMessage("This promotion is no longer available.");
-
       return false;
     }
 
     selectedPromotion = {
       ...selectedPromotion,
-
       ...latestPromotionSnap.data(),
     };
 
@@ -891,24 +933,20 @@ async function saveRegistration(user, pending) {
       showMessage(
         "Registration is currently closed. Your registration has not been saved.",
       );
-
       return false;
     }
 
-    // Confirm that the selected branch still participates.
-
     if (
       !selectedPromotion.branchIds ||
-      !selectedPromotion.branchIds.includes(branchSelect.value)
+      !selectedPromotion.branchIds.includes(selectedBranchId)
     ) {
       showMessage(
         "Your selected branch is no longer participating in this promotion.",
       );
-
       return false;
     }
 
-    // Check whether this customer already has an active registration.
+    // Check for an existing active registration.
     const existingRegistrationQuery = query(
       collection(db, "registrations"),
       where("customerId", "==", user.uid),
@@ -925,7 +963,6 @@ async function saveRegistration(user, pending) {
 
     if (hasActiveRegistration) {
       registrationSaved = true;
-
       formLocked = true;
 
       localStorage.removeItem(PENDING_REGISTRATION_KEY);
@@ -933,74 +970,91 @@ async function saveRegistration(user, pending) {
       showMessage("You are already registered for this promotion.", true);
 
       submitBtn.textContent = "Registration Already Completed";
-
       submitBtn.disabled = true;
 
-      setTimeout(() => {
+      setTimeout(function () {
         window.location.href = "customer-ticket.html";
       }, 1500);
 
       return true;
     }
 
-    const registrationData = {
-      customerId: user.uid,
-
-      fullName: pending.fullName,
-
-      email: user.email.toLowerCase(),
-
-      promoID: selectedPromotion.promoID,
-
-      promotionId: selectedPromotion.promotionId,
-
-      sellerId: selectedPromotion.sellerId,
-
-      branchId: branchSelect.value,
-
-      status: "registered",
-      registrationMode: selectedPromotion.registrationMode,
-
-      manualRegistrationOverride: selectedPromotion.manualRegistrationOverride,
-
-      registrationStartDate: selectedPromotion.registrationStartDate,
-
-      registrationOpeningTime: selectedPromotion.registrationOpeningTime,
-
-      registrationClosingTime: selectedPromotion.registrationClosingTime,
-
-      promotionStartDate: selectedPromotion.promotionStartDate,
-
-      promotionDays: selectedPromotion.promotionDays,
-
-      registrationEndPolicy: selectedPromotion.registrationEndPolicy,
-
-      registeredAt: serverTimestamp(),
-    };
+    // Save the latest details before contacting the backend.
+    savePendingDetails();
 
     formLocked = true;
-
     submitBtn.disabled = true;
-
     submitBtn.textContent = "Saving Registration...";
 
-    const documentReference = await addDoc(
-      collection(db, "registrations"),
-      registrationData,
-    );
+    const idToken = await user.getIdToken();
 
+    const response = await fetch(`${BACKEND_URL}/api/registrations/create`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        fullName: pending.fullName,
+        promoID: selectedPromotion.promoID,
+        sellerId: selectedPromotion.sellerId,
+        promotionId: selectedPromotion.promotionId,
+        branchId: selectedBranchId,
+      }),
+    });
+
+    const result = await response.json();
+
+    // Handle a branch that has reached its capacity.
+    if (result.code === "BRANCH_FULL") {
+      formLocked = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Try Another Branch";
+
+      const availableBranches = Array.isArray(result.availableBranches)
+        ? result.availableBranches
+        : [];
+
+      if (availableBranches.length > 0) {
+        showAvailableBranches(availableBranches);
+
+        showMessage(
+          "This branch is full. Please select another available branch.",
+        );
+      } else {
+        showAvailableBranches([]);
+
+        showMessage("All branches are currently full. Please try again later.");
+      }
+
+      return false;
+    }
+
+    if (!response.ok || result.success !== true) {
+      throw new Error(result.message || "Could not save your registration.");
+    }
+
+    if (!result.registrationId) {
+      throw new Error(
+        "Registration was created, but its confirmation ID was not returned.",
+      );
+    }
+
+    // Registration successfully created by the backend.
     registrationSaved = true;
+    formLocked = true;
 
     localStorage.removeItem(PENDING_REGISTRATION_KEY);
 
     showMessage("Registration successful.", true);
 
-    console.log("Registration ID:", documentReference.id);
+    console.log("Registration ID:", result.registrationId);
     console.log("Customer UID:", user.uid);
 
     submitBtn.textContent = "Registration Completed";
+    submitBtn.disabled = true;
 
-    setTimeout(() => {
+    setTimeout(function () {
       window.location.href = "customer-ticket.html?accountCreated=success";
     }, 1500);
 
@@ -1011,6 +1065,7 @@ async function saveRegistration(user, pending) {
     showMessage("Could not save registration: " + error.message);
 
     formLocked = false;
+    submitBtn.disabled = false;
 
     updateRegistrationStatus();
 
@@ -1125,6 +1180,37 @@ registerForm.addEventListener("submit", async function (event) {
     }
 
     if (password.length < 6) {
+      // Allow an already verified customer to retry registration
+      // without entering their password again.
+      const existingUser = auth.currentUser;
+
+      if (
+        existingUser &&
+        existingUser.email &&
+        existingUser.email.toLowerCase() === email
+      ) {
+        await reload(existingUser);
+
+        const refreshedUser = auth.currentUser;
+
+        if (refreshedUser && refreshedUser.emailVerified) {
+          if (!branchSelect.value) {
+            showMessage("Please select an available branch.");
+            return;
+          }
+
+          savePendingDetails();
+
+          await saveRegistration(refreshedUser, {
+            fullName,
+            email,
+            promoID: promoInput.value.trim().toUpperCase(),
+            branchId: branchSelect.value,
+          });
+
+          return;
+        }
+      }
       showMessage("Password must be at least 6 characters long.");
 
       return;
@@ -1188,38 +1274,58 @@ registerForm.addEventListener("submit", async function (event) {
 
     let user = auth.currentUser;
 
-    // REUSE AN EXISTING ACCOUNT IF IT MATCHES
+    // REUSE OR SIGN IN TO AN EXISTING ACCOUNT
 
     if (user && user.email && user.email.toLowerCase() === email) {
       await reload(user);
 
       user = auth.currentUser;
-
-      if (user.emailVerified) {
-        await saveRegistration(user, {
-          fullName,
-
-          email,
-
-          promoID: promoInput.value.trim().toUpperCase(),
-
-          branchId: branchSelect.value,
-        });
-
-        return;
-      }
     } else {
-      // CREATE A NEW EMAIL/PASSWORD ACCOUNT
+      // CHECK WHETHER THIS EMAIL ALREADY HAS AN ACCOUNT
 
-      submitBtn.textContent = "Creating Account...";
+      try {
+        submitBtn.textContent = "Signing In...";
 
-      const result = await createUserWithEmailAndPassword(
-        auth,
+        const result = await signInWithEmailAndPassword(auth, email, password);
+
+        user = result.user;
+      } catch (error) {
+        if (error.code === "auth/user-not-found") {
+          // CREATE A NEW ACCOUNT
+
+          submitBtn.textContent = "Creating Account...";
+
+          const result = await createUserWithEmailAndPassword(
+            auth,
+            email,
+            password,
+          );
+
+          user = result.user;
+        } else {
+          throw error;
+        }
+      }
+    }
+
+    // CHECK EMAIL VERIFICATION
+
+    await reload(user);
+
+    user = auth.currentUser;
+
+    if (user.emailVerified) {
+      await saveRegistration(user, {
+        fullName,
+
         email,
-        password,
-      );
 
-      user = result.user;
+        promoID: promoInput.value.trim().toUpperCase(),
+
+        branchId: branchSelect.value,
+      });
+
+      return;
     }
 
     // SAVE DETAILS AGAIN BEFORE SENDING EMAIL
@@ -1250,8 +1356,16 @@ registerForm.addEventListener("submit", async function (event) {
 
     let errorText = error.message;
 
-    if (error.code === "auth/email-already-in-use") {
-      errorText = "Email already registered.";
+    if (
+      error.code === "auth/invalid-credential" ||
+      error.code === "auth/wrong-password" ||
+      error.code === "auth/user-not-found"
+    ) {
+      errorText =
+        "This email may already have an account. Check your password and try again.";
+    } else if (error.code === "auth/email-already-in-use") {
+      errorText =
+        "This email already has an account. Please sign in using your existing password.";
     } else if (error.code === "auth/weak-password") {
       errorText = "Password is too weak.";
     } else if (error.code === "auth/invalid-email") {
