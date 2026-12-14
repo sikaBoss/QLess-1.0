@@ -6,6 +6,8 @@
 #include <thread>
 #include <chrono>
 #include <stdexcept>
+#include <random>
+#include <algorithm>
 
 #include <curl/curl.h>
 
@@ -15,6 +17,21 @@
 #include "ticket_number.hpp"
 
 using json = nlohmann::json;
+
+std::string generateRegistrationId()
+{
+    static std::random_device randomDevice;
+    static std::mt19937_64 generator(randomDevice());
+
+    std::uniform_int_distribution<unsigned long long> distribution;
+
+    std::ostringstream id;
+    id << std::hex
+       << distribution(generator)
+       << distribution(generator);
+
+    return id.str();
+}
 
 static std::string formatUtcTimestamp(std::time_t timestamp)
 {
@@ -1344,16 +1361,29 @@ bool loadBranch(
                 fields["branchAddress"]["stringValue"].get<std::string>();
         }
 
-        // Read branch capacity.
-        if (fields.contains("branchCapacity") &&
+        // Read and validate branch capacity.
+        if (
+            fields.contains("branchCapacity") &&
             fields["branchCapacity"].contains("integerValue"))
         {
-            branch.branchCapacity =
-                std::stoi(
-                    fields["branchCapacity"]["integerValue"]
-                        .get<std::string>());
+            branch.branchCapacity = std::stoi(
+                fields["branchCapacity"]["integerValue"].get<std::string>());
+        }
+        else
+        {
+            std::cerr << "Branch capacity is missing or invalid."
+                      << std::endl;
+
+            return false;
         }
 
+        if (branch.branchCapacity <= 0)
+        {
+            std::cerr << "Branch capacity must be greater than zero."
+                      << std::endl;
+
+            return false;
+        }
         std::cout << "\nBranch loaded successfully!"
                   << std::endl;
 
@@ -1863,20 +1893,27 @@ bool readDocumentInTransaction(
     bool &documentExists)
 {
     documentExists = false;
+
     CURL *curl = curl_easy_init();
 
     if (!curl)
         return false;
 
+    const std::string documentPrefix =
+        "projects/qless-8905c/databases/(default)/documents/";
+
+    std::string fullPath = documentPath;
+
+    // Add the Firestore prefix only when it is missing.
+    if (fullPath.rfind(documentPrefix, 0) != 0)
+    {
+        fullPath = documentPrefix + fullPath;
+    }
+
     std::string url =
         "https://firestore.googleapis.com/v1/projects/qless-8905c/databases/(default)/documents:batchGet";
 
-    std::string fullPath =
-        "projects/qless-8905c/databases/(default)/documents/" +
-        documentPath;
-
     json requestBody;
-
     requestBody["documents"] = json::array();
     requestBody["documents"].push_back(fullPath);
     requestBody["transaction"] = transactionId;
@@ -1903,30 +1940,11 @@ bool readDocumentInTransaction(
 
     char errorBuffer[CURL_ERROR_SIZE] = {};
 
-    curl_easy_setopt(
-        curl,
-        CURLOPT_ERRORBUFFER,
-        errorBuffer);
-
-    curl_easy_setopt(
-        curl,
-        CURLOPT_CONNECTTIMEOUT,
-        15L);
-
-    curl_easy_setopt(
-        curl,
-        CURLOPT_TIMEOUT,
-        60L);
-
-    curl_easy_setopt(
-        curl,
-        CURLOPT_NOSIGNAL,
-        1L);
-
-    curl_easy_setopt(
-        curl,
-        CURLOPT_HTTP_VERSION,
-        CURL_HTTP_VERSION_1_1);
+    curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errorBuffer);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+    curl_easy_setopt(curl, CURLOPT_HTTP_VERSION, CURL_HTTP_VERSION_1_1);
 
     CURLcode result = curl_easy_perform(curl);
 
@@ -1989,6 +2007,7 @@ bool readDocumentInTransaction(
 
             return true;
         }
+
         std::cerr << "Unexpected Firestore response."
                   << std::endl;
 
@@ -2094,6 +2113,195 @@ bool commitFirestoreTransaction(
               << std::endl;
 
     return true;
+}
+
+bool queryDocumentsInTransaction(
+    const std::string &token,
+    const std::string &transactionId,
+    const std::string &sellerId,
+    const std::string &promotionId,
+    const std::string &branchId,
+    const std::string &customerId,
+    json &documents)
+{
+    CURL *curl = curl_easy_init();
+
+    if (!curl)
+    {
+        std::cerr << "Could not initialize transactional query."
+                  << std::endl;
+        return false;
+    }
+
+    std::string url =
+        "https://firestore.googleapis.com/v1/projects/"
+        "qless-8905c/databases/(default)/documents:runQuery";
+
+    json requestBody;
+
+    requestBody["structuredQuery"]["from"] = {
+        {{"collectionId", "registrations"}}};
+
+    json filters = json::array();
+
+    // Always filter by seller.
+    filters.push_back({{"fieldFilter",
+                        {{"field", {{"fieldPath", "sellerId"}}},
+                         {"op", "EQUAL"},
+                         {"value", {{"stringValue", sellerId}}}}}});
+
+    // Always filter by promotion.
+    filters.push_back({{"fieldFilter",
+                        {{"field", {{"fieldPath", "promotionId"}}},
+                         {"op", "EQUAL"},
+                         {"value", {{"stringValue", promotionId}}}}}});
+
+    // Only filter by branch when a branch ID is supplied.
+    if (!branchId.empty())
+    {
+        filters.push_back({{"fieldFilter",
+                            {{"field", {{"fieldPath", "branchId"}}},
+                             {"op", "EQUAL"},
+                             {"value", {{"stringValue", branchId}}}}}});
+    }
+
+    // Only filter by customer when a customer ID is supplied.
+    if (!customerId.empty())
+    {
+        filters.push_back({{"fieldFilter",
+                            {{"field", {{"fieldPath", "customerId"}}},
+                             {"op", "EQUAL"},
+                             {"value", {{"stringValue", customerId}}}}}});
+    }
+
+    // Only registered customers count.
+    filters.push_back({{"fieldFilter",
+                        {{"field", {{"fieldPath", "status"}}},
+                         {"op", "EQUAL"},
+                         {"value", {{"stringValue", "registered"}}}}}});
+
+    requestBody["structuredQuery"]["where"]
+               ["compositeFilter"]["op"] = "AND";
+
+    requestBody["structuredQuery"]["where"]
+               ["compositeFilter"]["filters"] = filters;
+
+    // Run the query inside the active Firestore transaction.
+    requestBody["transaction"] = transactionId;
+
+    std::string request = requestBody.dump();
+    std::string response;
+
+    struct curl_slist *headers = nullptr;
+
+    std::string authorization =
+        "Authorization: Bearer " + token;
+
+    headers = curl_slist_append(
+        headers,
+        authorization.c_str());
+
+    headers = curl_slist_append(
+        headers,
+        "Content-Type: application/json");
+
+    curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+    curl_easy_setopt(curl, CURLOPT_POST, 1L);
+    curl_easy_setopt(
+        curl,
+        CURLOPT_POSTFIELDS,
+        request.c_str());
+
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+
+    curl_easy_setopt(
+        curl,
+        CURLOPT_WRITEFUNCTION,
+        firestoreWriteCallback);
+
+    curl_easy_setopt(
+        curl,
+        CURLOPT_WRITEDATA,
+        &response);
+
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
+
+    CURLcode result = curl_easy_perform(curl);
+
+    long httpStatus = 0;
+
+    curl_easy_getinfo(
+        curl,
+        CURLINFO_RESPONSE_CODE,
+        &httpStatus);
+
+    curl_slist_free_all(headers);
+    curl_easy_cleanup(curl);
+
+    if (result != CURLE_OK)
+    {
+        std::cerr
+            << "Transactional registration query failed: "
+            << curl_easy_strerror(result)
+            << std::endl;
+
+        return false;
+    }
+
+    try
+    {
+        json data = json::parse(response);
+
+        if (httpStatus != 200)
+        {
+            std::cerr
+                << "Firestore transactional query error: "
+                << data.dump(2)
+                << std::endl;
+
+            return false;
+        }
+
+        if (!data.is_array())
+        {
+            std::cerr
+                << "Unexpected transactional query response."
+                << std::endl;
+
+            return false;
+        }
+
+        documents = json::array();
+
+        for (const auto &item : data)
+        {
+            if (item.contains("document"))
+            {
+                documents.push_back(item["document"]);
+            }
+        }
+
+        std::cout
+            << "Transactional registration query successful. "
+            << "Matching registrations: "
+            << documents.size()
+            << std::endl;
+
+        return true;
+    }
+    catch (const std::exception &error)
+    {
+        std::cerr
+            << "Could not process transactional query: "
+            << error.what()
+            << std::endl;
+
+        return false;
+    }
 }
 
 bool commitFirestoreWrites(
@@ -3210,4 +3418,449 @@ bool cancelCustomerTicket(
               << ticketNumber << std::endl;
 
     return true;
+}
+
+bool createCustomerRegistration(
+    const std::string &token,
+    const Registration &registration,
+    RegistrationCreateResult &result,
+    std::vector<Branch> &availableBranches)
+{
+    result = RegistrationCreateResult{};
+    availableBranches.clear();
+
+    if (token.empty() ||
+        registration.customerId.empty() ||
+        registration.fullName.empty() ||
+        registration.email.empty() ||
+        registration.sellerId.empty() ||
+        registration.promotionId.empty() ||
+        registration.branchId.empty())
+    {
+        result.code = "INVALID_REGISTRATION";
+        result.message = "Registration information is incomplete.";
+        return false;
+    }
+
+    const std::string basePath =
+        "projects/qless-8905c/databases/(default)/documents/";
+
+    const std::string promotionPath =
+        basePath + "sellers/" + registration.sellerId +
+        "/promotions/" + registration.promotionId;
+
+    const std::string selectedBranchPath =
+        basePath + "sellers/" + registration.sellerId +
+        "/branches/" + registration.branchId;
+
+    // Read a Firestore string field safely.
+    auto getStringField = [](const json &document,
+                             const std::string &fieldName) -> std::string
+    {
+        try
+        {
+            return document.at("fields")
+                .at(fieldName)
+                .at("stringValue")
+                .get<std::string>();
+        }
+        catch (...)
+        {
+            return "";
+        }
+    };
+
+    // Read a Firestore integer field safely.
+    auto getIntegerField = [](const json &document,
+                              const std::string &fieldName,
+                              int &value) -> bool
+    {
+        try
+        {
+            value = std::stoi(
+                document.at("fields")
+                    .at(fieldName)
+                    .at("integerValue")
+                    .get<std::string>());
+
+            return true;
+        }
+        catch (...)
+        {
+            return false;
+        }
+    };
+
+    // Read a branch document and extract its details.
+    auto readBranchDetails = [&](const std::string &branchId,
+                                 const std::string &transactionId,
+                                 Branch &branch) -> bool
+    {
+        const std::string branchPath =
+            basePath + "sellers/" + registration.sellerId +
+            "/branches/" + branchId;
+
+        json branchDocument;
+        bool branchExists = false;
+
+        if (!readDocumentInTransaction(
+                token,
+                branchPath,
+                transactionId,
+                branchDocument,
+                branchExists))
+        {
+            return false;
+        }
+
+        if (!branchExists)
+        {
+            return false;
+        }
+
+        branch.branchId = branchId;
+        std::cout << "\nDEBUG: Reading branch ID: "
+                  << branchId << std::endl;
+
+        if (branchDocument.contains("name"))
+        {
+            std::cout << "DEBUG: Firestore document path: "
+                      << branchDocument["name"].get<std::string>()
+                      << std::endl;
+        }
+
+        if (branchDocument.contains("fields"))
+        {
+            std::cout << "DEBUG: Firestore fields: "
+                      << branchDocument["fields"].dump(2)
+                      << std::endl;
+        }
+
+        branch.branchName =
+            getStringField(branchDocument, "branchName");
+        branch.branchAddress =
+            getStringField(branchDocument, "branchAddress");
+
+        if (branchDocument.contains("fields") &&
+            branchDocument["fields"].contains("branchCapacity"))
+        {
+            std::cout << "DEBUG branchCapacity from Firestore: "
+                      << branchDocument["fields"]["branchCapacity"].dump()
+                      << std::endl;
+        }
+        else
+        {
+            std::cout << "DEBUG: branchCapacity field is missing."
+                      << std::endl;
+        }
+
+        if (!getIntegerField(
+                branchDocument,
+                "branchCapacity",
+                branch.branchCapacity) ||
+            branch.branchCapacity <= 0)
+        {
+            return false;
+        }
+
+        return true;
+    };
+
+    // Retry transaction conflicts using a fresh transaction.
+    const int maximumAttempts = 3;
+
+    for (int attempt = 1; attempt <= maximumAttempts; attempt++)
+    {
+        std::string transactionId;
+
+        if (!beginFirestoreTransaction(token, transactionId))
+        {
+            result.code = "TRANSACTION_FAILED";
+            result.message =
+                "Could not start the registration transaction.";
+            return false;
+        }
+
+        auto rollback = [&]()
+        {
+            rollbackFirestoreTransaction(token, transactionId);
+        };
+
+        // 1. Read the promotion inside the transaction.
+        json promotionDocument;
+        bool promotionExists = false;
+
+        if (!readDocumentInTransaction(
+                token,
+                promotionPath,
+                transactionId,
+                promotionDocument,
+                promotionExists))
+        {
+            rollback();
+            result.code = "PROMOTION_READ_FAILED";
+            result.message = "Could not verify this promotion.";
+            return false;
+        }
+
+        if (!promotionExists)
+        {
+            rollback();
+            result.code = "PROMOTION_NOT_FOUND";
+            result.message = "This promotion could not be found.";
+            return false;
+        }
+
+        // 2. Confirm that the selected branch participates.
+        std::vector<std::string> participatingBranchIds;
+
+        try
+        {
+            const auto &branchValues =
+                promotionDocument.at("fields")
+                    .at("branchIds")
+                    .at("arrayValue")
+                    .at("values");
+
+            for (const auto &value : branchValues)
+            {
+                if (value.contains("stringValue"))
+                {
+                    participatingBranchIds.push_back(
+                        value["stringValue"].get<std::string>());
+                }
+            }
+        }
+        catch (...)
+        {
+            rollback();
+            result.code = "INVALID_PROMOTION_BRANCHES";
+            result.message =
+                "The promotion has an invalid branch configuration.";
+            return false;
+        }
+
+        const bool selectedBranchParticipates =
+            std::find(
+                participatingBranchIds.begin(),
+                participatingBranchIds.end(),
+                registration.branchId) != participatingBranchIds.end();
+
+        if (!selectedBranchParticipates)
+        {
+            rollback();
+            result.code = "BRANCH_NOT_PARTICIPATING";
+            result.message =
+                "This branch is not participating in the promotion.";
+            return false;
+        }
+
+        // 3. Check for an existing active registration by this customer.
+        json duplicateRegistrations;
+
+        if (!queryDocumentsInTransaction(
+                token,
+                transactionId,
+                registration.sellerId,
+                registration.promotionId,
+                "",
+                registration.customerId,
+                duplicateRegistrations))
+        {
+            rollback();
+            result.code = "DUPLICATE_CHECK_FAILED";
+            result.message =
+                "Could not verify your existing registrations.";
+            return false;
+        }
+
+        if (!duplicateRegistrations.empty())
+        {
+            commitFirestoreTransaction(token, transactionId);
+
+            result.code = "ALREADY_REGISTERED";
+            result.message =
+                "You are already registered for this promotion.";
+            return false;
+        }
+
+        // 4. Read the selected branch inside the transaction.
+        Branch selectedBranch;
+
+        if (!readBranchDetails(
+                registration.branchId,
+                transactionId,
+                selectedBranch))
+        {
+            rollback();
+            result.code = "INVALID_BRANCH_CAPACITY";
+            result.message =
+                "The selected branch has an invalid capacity configuration.";
+            return false;
+        }
+
+        // 5. Count active registrations for this branch.
+        json branchRegistrations;
+
+        if (!queryDocumentsInTransaction(
+                token,
+                transactionId,
+                registration.sellerId,
+                registration.promotionId,
+                registration.branchId,
+                "",
+                branchRegistrations))
+        {
+            rollback();
+            result.code = "CAPACITY_CHECK_FAILED";
+            result.message =
+                "Could not check the selected branch capacity.";
+            return false;
+        }
+
+        const int currentCustomers =
+            static_cast<int>(branchRegistrations.size());
+
+        // 6. If full, find other participating branches with space.
+        if (currentCustomers >= selectedBranch.branchCapacity)
+        {
+            for (const std::string &branchId : participatingBranchIds)
+            {
+                if (branchId == registration.branchId)
+                {
+                    continue;
+                }
+
+                Branch alternativeBranch;
+
+                if (!readBranchDetails(
+                        branchId,
+                        transactionId,
+                        alternativeBranch))
+                {
+                    continue;
+                }
+
+                json alternativeRegistrations;
+
+                if (!queryDocumentsInTransaction(
+                        token,
+                        transactionId,
+                        registration.sellerId,
+                        registration.promotionId,
+                        branchId,
+                        "",
+                        alternativeRegistrations))
+                {
+                    rollback();
+                    result.code = "CAPACITY_CHECK_FAILED";
+                    result.message =
+                        "Could not check alternative branch availability.";
+                    return false;
+                }
+
+                if (static_cast<int>(alternativeRegistrations.size()) <
+                    alternativeBranch.branchCapacity)
+                {
+                    availableBranches.push_back(alternativeBranch);
+                }
+            }
+
+            // Close the read-only transaction.
+            if (!commitFirestoreTransaction(token, transactionId))
+            {
+                result.code = "TRANSACTION_FAILED";
+                result.message =
+                    "Could not complete the branch availability check.";
+                return false;
+            }
+
+            result.code = "BRANCH_FULL";
+            result.message =
+                "This branch is full. Please select another available branch.";
+            return false;
+        }
+
+        // 7. Prepare the new registration document.
+        const std::string registrationId =
+            generateRegistrationId();
+
+        const std::string registrationPath =
+            basePath + "registrations/" + registrationId;
+
+        json registrationFields = {
+            {"customerId", {{"stringValue", registration.customerId}}},
+            {"fullName", {{"stringValue", registration.fullName}}},
+            {"email", {{"stringValue", registration.email}}},
+            {"promoID", {{"stringValue", registration.promoID}}},
+            {"promotionId", {{"stringValue", registration.promotionId}}},
+            {"sellerId", {{"stringValue", registration.sellerId}}},
+            {"branchId", {{"stringValue", registration.branchId}}},
+            {"status", {{"stringValue", "registered"}}},
+            {"registrationMode", {{"stringValue", registration.registrationMode}}},
+            {"manualRegistrationOverride", {{"stringValue", registration.manualRegistrationOverride}}},
+            {"registrationStartDate", {{"stringValue", registration.registrationStartDate}}},
+            {"registrationOpeningTime", {{"stringValue", registration.registrationOpeningTime}}},
+            {"registrationClosingTime", {{"stringValue", registration.registrationClosingTime}}},
+            {"promotionStartDate", {{"stringValue", registration.promotionStartDate}}},
+            {"promotionDays", {{"integerValue", std::to_string(registration.promotionDays)}}},
+            {"registrationEndPolicy", {{"stringValue", registration.registrationEndPolicy}}}};
+
+        json registrationWrite = {
+            {"update", {{"name", registrationPath}, {"fields", registrationFields}}},
+            {"currentDocument", {{"exists", false}}},
+            {"updateTransforms", json::array({{{"fieldPath", "registeredAt"},
+                                               {"setToServerValue", "REQUEST_TIME"}}})}};
+
+        // 8. Increment registrationVersion without replacing
+        // the existing branch document fields.
+        json branchWrite = {
+            {"transform", {{"document", selectedBranchPath}, {"fieldTransforms", json::array({{{"fieldPath", "registrationVersion"}, {"increment", {{"integerValue", "1"}}}}})}}}};
+
+        json writes = json::array({branchWrite,
+                                   registrationWrite});
+
+        // 9. Commit both writes atomically.
+        long httpCode = 0;
+        std::string errorStatus;
+
+        if (commitFirestoreWrites(
+                token,
+                transactionId,
+                writes,
+                httpCode,
+                errorStatus))
+        {
+            result.success = true;
+            result.code = "REGISTRATION_CREATED";
+            result.message = "Registration created successfully.";
+            result.registrationId = registrationId;
+
+            return true;
+        }
+
+        // Firestore may reject a transaction when another customer
+        // changes the same branch during this transaction.
+        if (errorStatus == "ABORTED" &&
+            attempt < maximumAttempts)
+        {
+            availableBranches.clear();
+            continue;
+        }
+
+        result.code = errorStatus.empty()
+                          ? "REGISTRATION_COMMIT_FAILED"
+                          : errorStatus;
+
+        result.message =
+            "Could not complete your registration. Please try again.";
+
+        return false;
+    }
+
+    result.code = "TRANSACTION_CONFLICT";
+    result.message =
+        "The branch is receiving registrations. Please try again.";
+
+    return false;
 }

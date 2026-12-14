@@ -268,8 +268,8 @@ bool validateRegistration(
             return false;
         }
 
-        // Opening time must be earlier than closing time.
-        if (registration.registrationOpeningTime >=
+        // Opening and closing times cannot be identical.
+        if (registration.registrationOpeningTime ==
             registration.registrationClosingTime)
         {
             std::cout << "Rejected: Invalid registration time window."
@@ -315,20 +315,50 @@ bool validateRegistration(
             validationDaysToDate(finalRegistrationDay);
 
         // Check the allowed registration date range.
-        if (registeredDate < registration.registrationStartDate ||
-            registeredDate > finalRegistrationDate)
+        // Determine whether registration runs overnight.
+        bool overnight =
+            registration.registrationOpeningTime >
+            registration.registrationClosingTime;
+
+        // Check whether registration falls within the allowed hours.
+        if (!isWithinRegistrationHours(
+                registration.registrationOpeningTime,
+                registration.registrationClosingTime,
+                registeredTime))
         {
-            std::cout << "Rejected: Registration was outside the allowed dates."
+            std::cout << "Rejected: Registration was outside the allowed hours."
                       << std::endl;
             return false;
         }
 
-        // Opening time is inclusive.
-        // Closing time is exclusive.
-        if (registeredTime < registration.registrationOpeningTime ||
-            registeredTime >= registration.registrationClosingTime)
+        // For overnight registration, early morning belongs to
+        // the previous day's registration session.
+        std::string effectiveRegistrationDate = registeredDate;
+
+        if (overnight &&
+            registeredTime < registration.registrationClosingTime)
         {
-            std::cout << "Rejected: Registration was outside the allowed hours."
+            int regYear, regMonth, regDay;
+
+            std::sscanf(
+                registeredDate.c_str(),
+                "%4d-%2d-%2d",
+                &regYear,
+                &regMonth,
+                &regDay);
+
+            long long registrationDay =
+                validationDateToDays(regYear, regMonth, regDay);
+
+            effectiveRegistrationDate =
+                validationDaysToDate(registrationDay - 1);
+        }
+
+        // Check the allowed registration date range.
+        if (effectiveRegistrationDate < registration.registrationStartDate ||
+            effectiveRegistrationDate > finalRegistrationDate)
+        {
+            std::cout << "Rejected: Registration was outside the allowed dates."
                       << std::endl;
             return false;
         }

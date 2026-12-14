@@ -85,6 +85,22 @@ bool loadPromotionTicketAssignments(
     const std::string &promotionId,
     std::vector<TicketAssignment> &assignments);
 
+// Result of attempting to create a customer registration.
+struct RegistrationCreateResult
+{
+    bool success = false;
+    std::string code;
+    std::string message;
+    std::string registrationId;
+};
+
+// Creates a customer registration with transactional capacity enforcement.
+bool createCustomerRegistration(
+    const std::string &token,
+    const Registration &registration,
+    RegistrationCreateResult &result,
+    std::vector<Branch> &availableBranches);
+
 // Starts a new Firestore transaction.
 bool beginFirestoreTransaction(
     const std::string &token,
@@ -97,6 +113,16 @@ bool readDocumentInTransaction(
     const std::string &transactionId,
     json &documentData,
     bool &documentExists);
+
+// Queries Firestore documents inside an active transaction.
+bool queryDocumentsInTransaction(
+    const std::string &token,
+    const std::string &transactionId,
+    const std::string &sellerId,
+    const std::string &promotionId,
+    const std::string &branchId,
+    const std::string &customerId,
+    json &documents);
 
 // Commits an active Firestore transaction.
 bool commitFirestoreTransaction(

@@ -53,7 +53,7 @@ struct Branch
     std::string branchName;
     std::string branchAddress;
 
-    int branchCapacity;
+    int branchCapacity = 0;
 };
 
 // ==========================================
