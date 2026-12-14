@@ -277,7 +277,8 @@ async function findCustomerRegistration(customer) {
 
     // GENERATE THE TICKET AUTOMATICALLY
 
-    loadingMessage.textContent = "Generating your ticket...";
+    loadingMessage.textContent = "Generating your ticket..." +
+                                  "Please do not refresh this page...";
 
     await requestTicketGeneration(registration, customer);
 
