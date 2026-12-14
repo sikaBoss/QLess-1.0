@@ -30,6 +30,141 @@ let registrationsChartInstance = null;
 let registrationAnalyticsChartInstance = null;
 let branchAnalyticsChartInstance = null;
 let groupAnalyticsChartInstance = null;
+// ==========================================
+// SHARED REGISTRATION TIME INTERVAL
+// ==========================================
+
+let registrationTimeInterval = "hours";
+
+let redrawRegistrationsChart = null;
+let redrawAnalyticsRegistrationChart = null;
+
+// Group registrations by the selected time interval.
+function groupRegistrationsByInterval(
+  registrations,
+  interval,
+  registrationStart,
+) {
+  const startDate = registrationStart ? new Date(registrationStart) : null;
+
+  if (!startDate || isNaN(startDate.getTime())) {
+    return {
+      labels: [],
+      counts: [],
+      axisTitle: "Registration Time",
+    };
+  }
+
+  // Sort registrations by their actual timestamps.
+  const validRegistrations = registrations
+    .map((registration) => {
+      if (!registration.registeredAt) return null;
+
+      const date = registration.registeredAt.toDate
+        ? registration.registeredAt.toDate()
+        : new Date(registration.registeredAt);
+
+      return isNaN(date.getTime()) ? null : date;
+    })
+    .filter((date) => date && date >= startDate)
+    .sort((a, b) => a - b);
+
+  // Find the latest registration.
+  const lastRegistration =
+    validRegistrations.length > 0
+      ? validRegistrations[validRegistrations.length - 1]
+      : startDate;
+
+  const buckets = [];
+
+  let current = new Date(startDate);
+
+  // Create every interval from the scheduled opening time.
+  while (current <= lastRegistration) {
+    const next = new Date(current);
+
+    if (interval === "minutes") {
+      next.setMinutes(next.getMinutes() + 1);
+    } else if (interval === "hours") {
+      next.setHours(next.getHours() + 1);
+    } else {
+      next.setDate(next.getDate() + 1);
+    }
+
+    const count = validRegistrations.filter(
+      (registration) => registration >= current && registration < next,
+    ).length;
+
+    buckets.push({
+      date: new Date(current),
+      count,
+    });
+
+    current = next;
+  }
+
+  const multipleDates =
+    new Set(buckets.map((bucket) => bucket.date.toDateString())).size > 1;
+
+  const labels = buckets.map((bucket) => {
+    const date = bucket.date;
+
+    const day = String(date.getDate()).padStart(2, "0");
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const year = date.getFullYear();
+
+    const hours = String(date.getHours()).padStart(2, "0");
+    const minutes = String(date.getMinutes()).padStart(2, "0");
+
+    if (interval === "days") {
+      return `${day}/${month}/${year}`;
+    }
+
+    const time = `${hours}:${minutes}`;
+
+    return multipleDates ? `${day}/${month} ${time}` : time;
+  });
+
+  const intervalNames = {
+    minutes: "Minute",
+    hours: "Hour",
+    days: "Day",
+  };
+
+  return {
+    labels,
+    counts: buckets.map((bucket) => bucket.count),
+    axisTitle: `Registration (${intervalNames[interval]})`,
+  };
+}
+// Keep both selectors and charts synchronized.
+function setRegistrationInterval(interval) {
+  registrationTimeInterval = interval;
+
+  const registrationsSelector = document.getElementById(
+    "registrationInterval",
+  );
+
+  const analyticsSelector = document.getElementById(
+    "analyticsRegistrationInterval",
+  );
+
+  if (registrationsSelector) {
+    registrationsSelector.value = interval;
+  }
+
+  if (analyticsSelector) {
+    analyticsSelector.value = interval;
+  }
+
+  if (redrawRegistrationsChart) {
+    redrawRegistrationsChart();
+  }
+
+  if (redrawAnalyticsRegistrationChart) {
+    redrawAnalyticsRegistrationChart();
+  }
+}
 
 // ==========================================
 // DASHBOARD NOTIFICATION MESSAGE
@@ -1562,6 +1697,8 @@ onAuthStateChanged(auth, async function (user) {
           promotionOptions.push({
             id: promotionDoc.id,
             name: promotion.promotionName || "Unnamed Promotion",
+            registrationStartDate: promotion.registrationStartDate,
+            registrationOpeningTime: promotion.registrationOpeningTime,
           });
         });
 
@@ -1634,24 +1771,45 @@ onAuthStateChanged(auth, async function (user) {
                 );
 
           // GROUP REGISTRATIONS BY HOUR
-          const hourlyCounts = {};
+          // GROUP REGISTRATIONS USING THE SELECTED INTERVAL
 
-          filteredRegistrations.forEach((registration) => {
-            if (!registration.registeredAt) return;
+          // GET THE REGISTRATION OPENING TIME
 
-            const date = registration.registeredAt.toDate
-              ? registration.registeredAt.toDate()
-              : new Date(registration.registeredAt);
+          const selectedPromotions =
+            selectedPromotion === "all"
+              ? promotionOptions
+              : promotionOptions.filter(
+                  (promotion) => promotion.id === selectedPromotion,
+                );
 
-            if (isNaN(date.getTime())) return;
+          const registrationStartTimes = selectedPromotions
+            .filter(
+              (promotion) =>
+                promotion.registrationStartDate &&
+                promotion.registrationOpeningTime,
+            )
+            .map(
+              (promotion) =>
+                new Date(
+                  `${promotion.registrationStartDate}T${promotion.registrationOpeningTime}:00`,
+                ),
+            )
+            .filter((date) => !isNaN(date.getTime()));
 
-            const hour = String(date.getHours()).padStart(2, "0") + ":00";
+          const earliestRegistrationStart =
+            registrationStartTimes.length > 0
+              ? new Date(
+                  Math.min(
+                    ...registrationStartTimes.map((date) => date.getTime()),
+                  ),
+                )
+              : null;
 
-            hourlyCounts[hour] = (hourlyCounts[hour] || 0) + 1;
-          });
-
-          // SORT HOURS CHRONOLOGICALLY
-          const sortedTimes = Object.keys(hourlyCounts).sort();
+          const groupedRegistrations = groupRegistrationsByInterval(
+            filteredRegistrations,
+            registrationTimeInterval,
+            earliestRegistrationStart,
+          );
 
           if (registrationsChartInstance) {
             registrationsChartInstance.destroy();
@@ -1663,11 +1821,11 @@ onAuthStateChanged(auth, async function (user) {
             {
               type: "line",
               data: {
-                labels: sortedTimes,
+                labels: groupedRegistrations.labels,
                 datasets: [
                   {
                     label: "Registrations",
-                    data: sortedTimes.map((time) => hourlyCounts[time]),
+                    data: groupedRegistrations.counts,
                     borderColor: "#2563eb",
                     backgroundColor: "rgba(37, 99, 235, 0.12)",
                     fill: true,
@@ -1694,7 +1852,7 @@ onAuthStateChanged(auth, async function (user) {
                   x: {
                     title: {
                       display: true,
-                      text: "Registration Time",
+                      text: groupedRegistrations.axisTitle,
                     },
                   },
                   y: {
@@ -1712,6 +1870,20 @@ onAuthStateChanged(auth, async function (user) {
               },
             },
           );
+        }
+
+        redrawRegistrationsChart = displayRegistrations;
+
+        const registrationIntervalSelector = document.getElementById(
+          "registrationInterval",
+        );
+
+        if (registrationIntervalSelector) {
+          registrationIntervalSelector.value = registrationTimeInterval;
+
+          registrationIntervalSelector.onchange = function () {
+            setRegistrationInterval(this.value);
+          };
         }
 
         displayRegistrations();
@@ -1811,7 +1983,7 @@ onAuthStateChanged(auth, async function (user) {
             (ticket) => ticket.status === "cancelled",
           ).length;
 
-         document.getElementById(
+          document.getElementById(
             "analyticsCancelledRegistrations",
           ).textContent = cancelledCount;
 
@@ -1902,23 +2074,53 @@ onAuthStateChanged(auth, async function (user) {
           // REGISTRATION TIME CHART
           // ==========================================
 
-          const hourlyRegistrations = {};
+          // GROUP REGISTRATIONS USING THE SELECTED INTERVAL
 
-          filteredRegistrations.forEach((registration) => {
-            if (!registration.registeredAt) return;
+          // GET PROMOTIONS MATCHING THE SELECTED FILTERS
 
-            const date = registration.registeredAt.toDate
-              ? registration.registeredAt.toDate()
-              : new Date(registration.registeredAt);
+          const selectedPromotions = analyticsPromotions.filter((promotion) => {
+            const promotionMatches =
+              selectedPromotion === "all" || promotion.id === selectedPromotion;
 
-            if (isNaN(date.getTime())) return;
+            const branchMatches =
+              selectedBranch === "all" ||
+              (promotion.branchIds || []).includes(selectedBranch);
 
-            const hour = String(date.getHours()).padStart(2, "0") + ":00";
-
-            hourlyRegistrations[hour] = (hourlyRegistrations[hour] || 0) + 1;
+            return promotionMatches && branchMatches;
           });
 
-          const registrationTimes = Object.keys(hourlyRegistrations).sort();
+          // GET THE EARLIEST REGISTRATION OPENING TIME
+
+          const registrationStartTimes = selectedPromotions
+            .filter(
+              (promotion) =>
+                promotion.registrationStartDate &&
+                promotion.registrationOpeningTime,
+            )
+            .map(
+              (promotion) =>
+                new Date(
+                  `${promotion.registrationStartDate}T${promotion.registrationOpeningTime}:00`,
+                ),
+            )
+            .filter((date) => !isNaN(date.getTime()));
+
+          const earliestRegistrationStart =
+            registrationStartTimes.length > 0
+              ? new Date(
+                  Math.min(
+                    ...registrationStartTimes.map((date) => date.getTime()),
+                  ),
+                )
+              : null;
+
+          // GROUP REGISTRATIONS FROM THE SCHEDULED OPENING TIME
+
+          const groupedAnalyticsRegistrations = groupRegistrationsByInterval(
+            filteredRegistrations,
+            registrationTimeInterval,
+            earliestRegistrationStart,
+          );
 
           const registrationCanvas = document.getElementById(
             "registrationAnalytics",
@@ -1935,13 +2137,11 @@ onAuthStateChanged(auth, async function (user) {
               {
                 type: "line",
                 data: {
-                  labels: registrationTimes,
+                  labels: groupedAnalyticsRegistrations.labels,
                   datasets: [
                     {
                       label: "Registrations",
-                      data: registrationTimes.map(
-                        (time) => hourlyRegistrations[time],
-                      ),
+                      data: groupedAnalyticsRegistrations.counts,
                       borderColor: "#2563eb",
                       backgroundColor: "rgba(37, 99, 235, 0.12)",
                       fill: true,
@@ -1960,7 +2160,7 @@ onAuthStateChanged(auth, async function (user) {
                     x: {
                       title: {
                         display: true,
-                        text: "Registration Time",
+                        text: groupedAnalyticsRegistrations.axisTitle,
                       },
                     },
                     y: {
@@ -2597,6 +2797,22 @@ onAuthStateChanged(auth, async function (user) {
 
         analyticsPromotionFilter.onchange = displayAnalytics;
         analyticsBranchFilter.onchange = displayAnalytics;
+
+        // CONNECT THE ANALYTICS TIME INTERVAL SELECTOR
+
+        redrawAnalyticsRegistrationChart = displayAnalytics;
+
+        const analyticsIntervalSelector = document.getElementById(
+          "analyticsRegistrationInterval",
+        );
+
+        if (analyticsIntervalSelector) {
+          analyticsIntervalSelector.value = registrationTimeInterval;
+
+          analyticsIntervalSelector.onchange = function () {
+            setRegistrationInterval(this.value);
+          };
+        }
 
         // DISPLAY ANALYTICS AFTER DATA HAS LOADED
 

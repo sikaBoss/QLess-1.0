@@ -985,7 +985,7 @@ button:disabled {
     align-items: flex-start;
     flex-direction: column;
   }
-
+  
   .section-heading .primary-btn {
     width: 100%;
   }
