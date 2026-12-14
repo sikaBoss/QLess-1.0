@@ -1274,36 +1274,47 @@ registerForm.addEventListener("submit", async function (event) {
 
     let user = auth.currentUser;
 
-    // REUSE OR SIGN IN TO AN EXISTING ACCOUNT
+    // REUSE OR CREATE CUSTOMER ACCOUNT
 
     if (user && user.email && user.email.toLowerCase() === email) {
       await reload(user);
-
       user = auth.currentUser;
     } else {
-      // CHECK WHETHER THIS EMAIL ALREADY HAS AN ACCOUNT
-
       try {
         submitBtn.textContent = "Signing In...";
 
         const result = await signInWithEmailAndPassword(auth, email, password);
 
         user = result.user;
-      } catch (error) {
-        if (error.code === "auth/user-not-found") {
-          // CREATE A NEW ACCOUNT
+      } catch (signInError) {
+        if (
+          signInError.code === "auth/user-not-found" ||
+          signInError.code === "auth/invalid-credential"
+        ) {
+          // Try creating the account.
+          // This succeeds if the old account was deleted.
 
-          submitBtn.textContent = "Creating Account...";
+          try {
+            submitBtn.textContent = "Creating Account...";
 
-          const result = await createUserWithEmailAndPassword(
-            auth,
-            email,
-            password,
-          );
+            const result = await createUserWithEmailAndPassword(
+              auth,
+              email,
+              password,
+            );
 
-          user = result.user;
+            user = result.user;
+          } catch (createError) {
+            if (createError.code === "auth/email-already-in-use") {
+              throw new Error(
+                "This email already has an account, but the password is incorrect. Please check the password or reset it.",
+              );
+            }
+
+            throw createError;
+          }
         } else {
-          throw error;
+          throw signInError;
         }
       }
     }
@@ -1361,8 +1372,7 @@ registerForm.addEventListener("submit", async function (event) {
       error.code === "auth/wrong-password" ||
       error.code === "auth/user-not-found"
     ) {
-      errorText =
-        "This email may already have an account. Check your password and try again.";
+      errorText = "Unable to sign in. Please check your email and password.";
     } else if (error.code === "auth/email-already-in-use") {
       errorText =
         "This email already has an account. Please sign in using your existing password.";
