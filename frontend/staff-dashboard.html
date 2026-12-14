@@ -68,8 +68,7 @@
             <h2>Scan Customer Ticket</h2>
 
             <p>
-              Scan a customer's QR code to validate and mark their ticket as
-              served.
+              Scan a customer's QR code to view and verify their ticket before marking it as served.
             </p>
           </div>
 
@@ -91,6 +90,21 @@
           <div id="qr-reader"></div>
 
           <p id="scanMessage" role="status" aria-live="polite"></p>
+
+<div id="scannedTicketDetails" class="scanned-ticket-card" hidden>
+  <h3>Ticket Details</h3>
+
+  <p><strong>Customer:</strong> <span id="scannedCustomerName"></span></p>
+  <p><strong>Ticket Number:</strong> <span id="scannedTicketNumber"></span></p>
+
+  <button
+    type="button"
+    id="confirmScannedTicketBtn"
+    class="mark-scanned-served-btn"
+  >
+    Mark as Served
+  </button>
+</div>
 
           <div class="scanner-actions">
             <button type="button" id="startScannerBtn" class="start-scan-btn">

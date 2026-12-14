@@ -35,6 +35,14 @@ const logoutBtn = document.getElementById("logoutBtn");
 const startScannerBtn = document.getElementById("startScannerBtn");
 const stopScannerBtn = document.getElementById("stopScannerBtn");
 const scanMessage = document.getElementById("scanMessage");
+const scannedTicketDetails = document.getElementById(
+  "scannedTicketDetails",
+);
+const scannedCustomerName = document.getElementById("scannedCustomerName");
+const scannedTicketNumber = document.getElementById("scannedTicketNumber");
+const confirmScannedTicketBtn = document.getElementById(
+  "confirmScannedTicketBtn",
+);
 
 // =====================================
 // VARIABLES
@@ -47,6 +55,7 @@ let unsubscribeTickets = null;
 let qrScanner = null;
 let scannerRunning = false;
 let isProcessingScan = false;
+let pendingScannedTicket = null;
 
 // =====================================
 // CHECK STAFF LOGIN
@@ -250,6 +259,13 @@ async function startQRScanner() {
       return;
     }
 
+    if (pendingScannedTicket) {
+      scanMessage.textContent =
+        "Please mark the displayed ticket as served before scanning another ticket.";
+
+      return;
+    }
+
     if (scannerRunning) return;
 
     if (!qrScanner) {
@@ -326,9 +342,13 @@ async function stopQRScanner() {
 // PROCESS SCANNED TICKET
 // =====================================
 
+
 async function processScannedTicket(decodedText) {
   try {
     scanMessage.textContent = "Checking ticket...";
+
+    scannedTicketDetails.hidden = true;
+    pendingScannedTicket = null;
 
     let qrData;
 
@@ -337,19 +357,13 @@ async function processScannedTicket(decodedText) {
     } catch (error) {
       scanMessage.textContent =
         "Invalid QR code. This is not a valid QLess ticket.";
-
       return;
     }
-
-    // CHECK QR CODE TYPE
 
     if (qrData.type !== "QLessTicket") {
       scanMessage.textContent = "This QR code does not belong to QLess.";
-
       return;
     }
-
-    // CHECK REQUIRED INFORMATION
 
     if (
       !qrData.ticketId ||
@@ -359,11 +373,8 @@ async function processScannedTicket(decodedText) {
       !qrData.branchId
     ) {
       scanMessage.textContent = "Invalid ticket information.";
-
       return;
     }
-
-    // VERIFY STAFF SELLER AND BRANCH
 
     if (
       qrData.sellerId !== currentStaff.sellerId ||
@@ -371,15 +382,11 @@ async function processScannedTicket(decodedText) {
     ) {
       scanMessage.textContent =
         "Ticket rejected. This ticket does not belong to your assigned branch.";
-
       return;
     }
 
-    // FIND THE TICKET IN FIRESTORE
-
     const ticketRef = doc(
       db,
-
       "sellers",
       qrData.sellerId,
       "promotions",
@@ -388,70 +395,131 @@ async function processScannedTicket(decodedText) {
       qrData.ticketId,
     );
 
-    // VALIDATE AND UPDATE ATOMICALLY
+    // VALIDATE THE TICKET WITHOUT UPDATING IT
 
-    const result = await runTransaction(
-      db,
+    const result = await runTransaction(db, async function (transaction) {
+      const ticketSnap = await transaction.get(ticketRef);
 
-      async function (transaction) {
-        const ticketSnap = await transaction.get(ticketRef);
+      if (!ticketSnap.exists()) {
+        throw new Error("Ticket not found in Firebase.");
+      }
 
-        if (!ticketSnap.exists()) {
-          throw new Error("Ticket not found in Firebase.");
-        }
+      const ticket = ticketSnap.data();
 
-        const ticket = ticketSnap.data();
+      if (
+        ticket.sellerId !== currentStaff.sellerId ||
+        ticket.promotionId !== qrData.promotionId ||
+        ticket.branchId !== currentStaff.branchId ||
+        ticket.ticketNumber !== qrData.ticketNumber
+      ) {
+        throw new Error("Ticket information does not match Firebase records.");
+      }
 
-        // VERIFY ACTUAL FIRESTORE DETAILS
+      if (ticket.status === "served") {
+        throw new Error("This ticket has already been served.");
+      }
 
-        if (
-          ticket.sellerId !== currentStaff.sellerId ||
-          ticket.promotionId !== qrData.promotionId ||
-          ticket.branchId !== currentStaff.branchId ||
-          ticket.ticketNumber !== qrData.ticketNumber
-        ) {
-          throw new Error(
-            "Ticket information does not match Firebase records.",
-          );
-        }
+      if (ticket.status !== "awaiting") {
+        throw new Error("This ticket is not currently awaiting service.");
+      }
 
-        // CHECK WHETHER ALREADY SERVED
+      return {
+        ticketNumber: ticket.ticketNumber,
+        customerName: ticket.fullName,
+      };
+    });
 
-        if (ticket.status === "served") {
-          throw new Error("This ticket has already been served.");
-        }
+    // SAVE THE TICKET FOR STAFF CONFIRMATION
 
-        if (ticket.status !== "awaiting") {
-          throw new Error("This ticket is not currently awaiting service.");
-        }
+    pendingScannedTicket = {
+      ref: ticketRef,
+      ticketNumber: result.ticketNumber,
+      customerName: result.customerName,
+      sellerId: qrData.sellerId,
+      promotionId: qrData.promotionId,
+      branchId: qrData.branchId,
+    };
 
-        // MARK AS SERVED
+    scannedCustomerName.textContent = result.customerName;
+    scannedTicketNumber.textContent = result.ticketNumber;
 
-        transaction.update(ticketRef, {
-          status: "served",
-
-          servedBy: currentStaff.staffId,
-
-          servedAt: serverTimestamp(),
-        });
-
-        return {
-          ticketNumber: ticket.ticketNumber,
-          customerName: ticket.fullName,
-        };
-      },
-    );
+    scannedTicketDetails.hidden = false;
 
     scanMessage.textContent =
-      "SUCCESS! Ticket " +
-      result.ticketNumber +
-      " for " +
-      result.customerName +
-      " has been marked as served.";
+      "Ticket verified. Review the details and press Mark as Served when the customer has been served.";
   } catch (error) {
     console.error("Ticket validation error:", error);
 
     scanMessage.textContent = "Ticket rejected: " + error.message;
+  }
+}
+
+// MARK A SCANNED TICKET AS SERVED AFTER STAFF CONFIRMATION
+
+async function confirmScannedTicketAsServed() {
+  if (!pendingScannedTicket) {
+    scanMessage.textContent = "Please scan a valid ticket first.";
+    return;
+  }
+
+  const ticket = pendingScannedTicket;
+
+  confirmScannedTicketBtn.disabled = true;
+  confirmScannedTicketBtn.textContent = "Processing...";
+
+  try {
+    await runTransaction(db, async function (transaction) {
+      const ticketSnap = await transaction.get(ticket.ref);
+
+      if (!ticketSnap.exists()) {
+        throw new Error("Ticket not found in Firebase.");
+      }
+
+      const currentTicket = ticketSnap.data();
+
+      if (
+        currentTicket.sellerId !== currentStaff.sellerId ||
+        currentTicket.promotionId !== ticket.promotionId ||
+        currentTicket.branchId !== currentStaff.branchId ||
+        currentTicket.ticketNumber !== ticket.ticketNumber
+      ) {
+        throw new Error("Ticket information no longer matches.");
+      }
+
+      if (currentTicket.status === "served") {
+        throw new Error("This ticket has already been served.");
+      }
+
+      if (currentTicket.status !== "awaiting") {
+        throw new Error("This ticket is no longer awaiting service.");
+      }
+
+      // THE STATUS CHANGES ONLY AFTER THE BUTTON IS PRESSED
+
+      transaction.update(ticket.ref, {
+        status: "served",
+        servedBy: currentStaff.staffId,
+        servedAt: serverTimestamp(),
+      });
+    });
+
+    scanMessage.textContent =
+      "SUCCESS! Ticket " +
+      ticket.ticketNumber +
+      " for " +
+      ticket.customerName +
+      " has been marked as served.";
+
+    pendingScannedTicket = null;
+    scannedTicketDetails.hidden = true;
+  } catch (error) {
+    console.error("Ticket service confirmation error:", error);
+
+    scanMessage.textContent =
+      "Could not mark ticket as served: " + error.message;
+  } finally {
+    confirmScannedTicketBtn.disabled = false;
+    confirmScannedTicketBtn.textContent = "Mark as Served";
   }
 }
 
@@ -460,6 +528,10 @@ async function processScannedTicket(decodedText) {
 // =====================================
 
 startScannerBtn.addEventListener("click", startQRScanner);
+confirmScannedTicketBtn.addEventListener(
+  "click",
+  confirmScannedTicketAsServed,
+);
 
 stopScannerBtn.addEventListener("click", async function () {
   try {
