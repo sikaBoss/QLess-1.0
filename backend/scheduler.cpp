@@ -476,21 +476,25 @@ std::string getCustomerServiceDate(
     if (registrationDay >= promotionEnd)
         return "";
 
-    // Registrations before the promotion starts
-    // receive the first service day.
+    // Customers registering before the promotion
+    // receive service on the first promotion day.
     if (registrationDay < promotionStart)
         return promotion.promotionStartDate;
 
+    // promotionStart policy:
+    // Customers registering during the promotion
+    // receive service on their registration day.
     if (promotion.registrationEndPolicy == "promotionStart")
-        return "";
+        return daysToDate(registrationDay);
 
+    // lastButOneDay policy.
     if (promotion.registrationEndPolicy == "lastButOneDay")
     {
-        // Final-day registrations receive service on that same day.
+        // Final-day registrations receive service that day.
         if (registrationDay == promotionEnd - 1)
             return daysToDate(registrationDay);
 
-        // Earlier service-day registrations move to the next day.
+        // Earlier registrations receive service the next day.
         return daysToDate(registrationDay + 1);
     }
 
