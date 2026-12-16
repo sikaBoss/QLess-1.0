@@ -1901,14 +1901,17 @@ bool readDocumentInTransaction(
     CURL *curl = curl_easy_init();
 
     if (!curl)
+    {
+        std::cerr << "[OTP] Could not initialize CURL for batchGet."
+                  << std::endl;
         return false;
+    }
 
     const std::string documentPrefix =
         "projects/qless-8905c/databases/(default)/documents/";
 
     std::string fullPath = documentPath;
 
-    // Add the Firestore prefix only when it is missing.
     if (fullPath.rfind(documentPrefix, 0) != 0)
     {
         fullPath = documentPrefix + fullPath;
@@ -1918,8 +1921,7 @@ bool readDocumentInTransaction(
         "https://firestore.googleapis.com/v1/projects/qless-8905c/databases/(default)/documents:batchGet";
 
     json requestBody;
-    requestBody["documents"] = json::array();
-    requestBody["documents"].push_back(fullPath);
+    requestBody["documents"] = json::array({fullPath});
     requestBody["transaction"] = transactionId;
 
     std::string request = requestBody.dump();
@@ -1955,20 +1957,26 @@ bool readDocumentInTransaction(
     CURLcode result = curl_easy_perform(curl);
 
     long httpCode = 0;
-    curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &httpCode);
+
+    curl_easy_getinfo(
+        curl,
+        CURLINFO_RESPONSE_CODE,
+        &httpCode);
 
     curl_slist_free_all(headers);
     curl_easy_cleanup(curl);
 
     if (result != CURLE_OK)
     {
-        std::cerr << "Transaction request failed: "
-                  << curl_easy_strerror(result) << std::endl;
+        std::cerr << "[OTP] Firestore batchGet request failed: "
+                  << curl_easy_strerror(result)
+                  << std::endl;
 
         if (errorBuffer[0] != '\0')
         {
-            std::cerr << "Details: "
-                      << errorBuffer << std::endl;
+            std::cerr << "[OTP] Details: "
+                      << errorBuffer
+                      << std::endl;
         }
 
         return false;
@@ -1976,53 +1984,94 @@ bool readDocumentInTransaction(
 
     if (httpCode != 200)
     {
-        std::cerr << "Firestore returned HTTP "
-                  << httpCode << std::endl;
+        std::cerr << "[OTP] Firestore batchGet HTTP error: "
+                  << httpCode
+                  << std::endl;
+
         std::cerr << response << std::endl;
+
         return false;
     }
 
     try
     {
-        json results = json::parse(response);
+        // First try a normal JSON response.
+        json firstResponse;
 
-        if (!results.is_array() || results.empty())
+        try
         {
-            std::cerr << "Invalid Firestore batchGet response."
-                      << std::endl;
-            return false;
+            json parsed = json::parse(response);
+
+            // Also support an array response.
+            if (parsed.is_array())
+            {
+                if (parsed.empty())
+                {
+                    std::cerr << "[OTP] Empty batchGet response."
+                              << std::endl;
+                    return false;
+                }
+
+                firstResponse = parsed[0];
+            }
+            else
+            {
+                firstResponse = parsed;
+            }
+        }
+        catch (const json::parse_error &)
+        {
+            // Firestore batchGet can return newline-separated
+            // JSON response objects instead of one JSON array.
+            std::istringstream stream(response);
+
+            if (!(stream >> firstResponse))
+            {
+                std::cerr << "[OTP] Could not parse batchGet stream."
+                          << std::endl;
+
+                std::cerr << response << std::endl;
+
+                return false;
+            }
         }
 
-        if (results[0].contains("found"))
+        if (firstResponse.contains("found"))
         {
-            documentData = results[0]["found"];
+            documentData = firstResponse["found"];
             documentExists = true;
 
-            std::cout << "Document found inside transaction."
+            std::cout << "[OTP] Document found inside transaction."
                       << std::endl;
 
             return true;
         }
 
-        if (results[0].contains("missing"))
+        if (firstResponse.contains("missing"))
         {
             documentExists = false;
 
-            std::cout << "Document does not exist."
+            std::cout << "[OTP] Document does not exist."
                       << std::endl;
 
             return true;
         }
 
-        std::cerr << "Unexpected Firestore response."
+        std::cerr << "[OTP] Unexpected batchGet response:"
                   << std::endl;
+
+        std::cerr << firstResponse.dump(2) << std::endl;
 
         return false;
     }
     catch (const std::exception &e)
     {
-        std::cerr << "Response parsing failed: "
-                  << e.what() << std::endl;
+        std::cerr << "[OTP] Response parsing failed: "
+                  << e.what()
+                  << std::endl;
+
+        std::cerr << response << std::endl;
+
         return false;
     }
 }
@@ -4196,23 +4245,36 @@ bool reservePromotionOtpChallenge(
     std::string transactionId;
 
     if (!beginFirestoreTransaction(token, transactionId))
-        return false;
+    {
+        std::cerr << "[OTP] Failed to begin Firestore transaction."
+                  << std::endl;
 
+        result.code = "TRANSACTION_FAILED";
+        result.message = "Could not start OTP verification.";
+
+        return false;
+    }
     json document;
     bool exists = false;
 
     if (!readDocumentInTransaction(
-            token,
-            getOtpDocumentPath(challengeId),
-            transactionId,
-            document,
-            exists))
-    {
-        rollbackFirestoreTransaction(token, transactionId);
-        return false;
-    }
+        token,
+        getOtpDocumentPath(challengeId),
+        transactionId,
+        document,
+        exists))
+{
+    std::cerr << "[OTP] Failed to read OTP challenge document."
+              << std::endl;
 
-    if (exists)
+    rollbackFirestoreTransaction(token, transactionId);
+
+    result.code = "OTP_DOCUMENT_READ_FAILED";
+    result.message = "Could not check existing OTP verification.";
+
+    return false;
+}
+if (exists)
     {
         std::string savedCustomer =
             getOtpString(document, "customerId");
