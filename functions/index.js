@@ -84,13 +84,9 @@ async function validateRegistration(
     throw new Error("The selected branch no longer exists.");
   }
 
-  // 3. Confirm the customer account exists and is verified.
+  // 3. Confirm the customer account exists.
 
   const customer = await adminAuth.getUser(registration.customerId);
-
-  if (!customer.emailVerified) {
-    throw new Error("Customer email has not been verified.");
-  }
 
   // 4. Confirm the registration email matches the account.
 
