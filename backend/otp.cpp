@@ -169,9 +169,9 @@ bool hashPromotionOtp(
     return true;
 }
 
-// =====================================================
+//================================================
 // CONSTANT-TIME HASH COMPARISON
-// =====================================================
+//===============================================
 
 bool comparePromotionOtpHashes(
     const std::string &expectedHash,

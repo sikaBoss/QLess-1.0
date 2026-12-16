@@ -1178,6 +1178,27 @@ bool loadPromotion(
             }
         };
 
+        // Read decimal or integer numeric fields.
+        auto readDouble = [&](const std::string &field, double &value)
+        {
+            if (!fields.contains(field))
+                return;
+
+            const json &fieldValue = fields[field];
+
+            // Firestore decimal number.
+            if (fieldValue.contains("doubleValue"))
+            {
+                value = fieldValue["doubleValue"].get<double>();
+            }
+            // Support existing Firestore integer values too.
+            else if (fieldValue.contains("integerValue"))
+            {
+                value = std::stod(
+                    fieldValue["integerValue"].get<std::string>());
+            }
+        };
+
         // Read boolean fields.
         auto readBoolean = [&](const std::string &field, bool &value)
         {
@@ -1198,15 +1219,15 @@ bool loadPromotion(
         readString("endingTime", promotion.endingTime);
 
         readInteger("customersPerGroup", promotion.customersPerGroup);
-        readInteger("hoursPerGroup", promotion.hoursPerGroup);
+        readDouble("hoursPerGroup", promotion.hoursPerGroup);
 
         readBoolean("includeBreak", promotion.includeBreak);
-        readInteger("breakDuration", promotion.breakDuration);
+        readDouble("breakDuration", promotion.breakDuration);
 
         readString("breakFrequency", promotion.breakFrequency);
         readInteger("groupsBeforeBreak", promotion.groupsBeforeBreak);
 
-        readInteger(
+        readDouble(
             "arrivalMinutesBefore",
             promotion.arrivalMinutesBefore);
 
@@ -1261,6 +1282,8 @@ bool loadPromotion(
 
         std::cout << "Customers per group: "
                   << promotion.customersPerGroup << std::endl;
+        std::cout << "Hours per group: "
+                  << promotion.hoursPerGroup << std::endl;
 
         std::cout << "Participating branches: "
                   << promotion.branchIds.size() << std::endl;
@@ -4258,23 +4281,23 @@ bool reservePromotionOtpChallenge(
     bool exists = false;
 
     if (!readDocumentInTransaction(
-        token,
-        getOtpDocumentPath(challengeId),
-        transactionId,
-        document,
-        exists))
-{
-    std::cerr << "[OTP] Failed to read OTP challenge document."
-              << std::endl;
+            token,
+            getOtpDocumentPath(challengeId),
+            transactionId,
+            document,
+            exists))
+    {
+        std::cerr << "[OTP] Failed to read OTP challenge document."
+                  << std::endl;
 
-    rollbackFirestoreTransaction(token, transactionId);
+        rollbackFirestoreTransaction(token, transactionId);
 
-    result.code = "OTP_DOCUMENT_READ_FAILED";
-    result.message = "Could not check existing OTP verification.";
+        result.code = "OTP_DOCUMENT_READ_FAILED";
+        result.message = "Could not check existing OTP verification.";
 
-    return false;
-}
-if (exists)
+        return false;
+    }
+    if (exists)
     {
         std::string savedCustomer =
             getOtpString(document, "customerId");

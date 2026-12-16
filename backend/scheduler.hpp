@@ -22,15 +22,15 @@ struct Promotion
     std::string endingTime;
 
     int customersPerGroup;
-    int hoursPerGroup;
+    double hoursPerGroup = 0.0;
 
     bool includeBreak;
-    int breakDuration;
+    double breakDuration = 0.0;
 
     std::string breakFrequency;
     int groupsBeforeBreak;
 
-    int arrivalMinutesBefore;
+    double arrivalMinutesBefore = 0.0;
 
     std::string registrationMode;
     std::string manualRegistrationOverride;

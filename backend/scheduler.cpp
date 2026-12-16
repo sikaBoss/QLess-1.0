@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cctype>
 #include <set>
+#include <cmath>
 
 // =====================================================
 // DATE HELPERS
@@ -302,7 +303,8 @@ std::vector<CustomerGroup> generateGroupSchedule(
     int currentTime = startTime;
     int groupNumber = 1;
 
-    int groupDuration = promotion.hoursPerGroup * 60;
+    int groupDuration = static_cast<int>(
+        std::round(promotion.hoursPerGroup * 60.0));
 
     while (currentTime + groupDuration <= endTime)
     {
