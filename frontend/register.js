@@ -793,8 +793,9 @@ async function lookupPromotion() {
       return false;
     }
 
-    showMessage("Valid Promo ID! Select your preferred branch.", true);
-
+    if(availability){
+      showMessage("Valid Promo ID! Select your preferred branch.", true);
+    }
     return true;
   } catch (error) {
     console.error("Promo lookup error:", error);
