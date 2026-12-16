@@ -827,10 +827,16 @@ function savePendingDetails() {
   localStorage.setItem(PENDING_REGISTRATION_KEY, JSON.stringify(pendingData));
 }
 
+
 function restorePendingDetails() {
   const savedData = localStorage.getItem(PENDING_REGISTRATION_KEY);
 
-  if (!savedData) return;
+  if (!savedData) {
+    nameInput.readOnly = false;
+    emailInput.readOnly = false;
+    promoInput.readOnly = false;
+    return;
+  }
 
   try {
     const pending = JSON.parse(savedData);
@@ -839,18 +845,27 @@ function restorePendingDetails() {
     emailInput.value = pending.email || "";
     promoInput.value = pending.promoID || "";
 
-    nameInput.readOnly = true;
-    emailInput.readOnly = true;
-    promoInput.readOnly = true;
+    // Restored details must remain editable.
+    nameInput.readOnly = false;
+    emailInput.readOnly = false;
+    promoInput.readOnly = false;
 
-    // Restore the branch after its options have loaded.
     if (pending.branchId) {
       branchSelect.value = pending.branchId;
     }
+
+    formLocked = false;
   } catch (error) {
     console.error("Could not restore pending registration:", error);
+
+    localStorage.removeItem(PENDING_REGISTRATION_KEY);
+
+    nameInput.readOnly = false;
+    emailInput.readOnly = false;
+    promoInput.readOnly = false;
   }
 }
+
 // Do not automatically restore old pending details.
 // restoreRegistration() handles the correct pending account after sign-in.
 
@@ -858,32 +873,40 @@ function restorePendingDetails() {
 // PROMOTION EMAIL OTP
 // ==========================================
 
+
 function startOtpResendCountdown(seconds) {
   if (otpResendInterval) {
     clearInterval(otpResendInterval);
+    otpResendInterval = null;
   }
 
-  otpResendSeconds = Math.max(0, Number(seconds) || 0);
+  const duration = Math.max(0, Number(seconds) || 0);
+  const endTime = Date.now() + duration * 1000;
 
   function updateCountdown() {
-    if (otpResendSeconds <= 0) {
-      clearInterval(otpResendInterval);
-      otpResendInterval = null;
+    const remaining = Math.max(0, Math.ceil((endTime - Date.now()) / 1000));
+
+    otpResendSeconds = remaining;
+
+    if (remaining <= 0) {
+      if (otpResendInterval) {
+        clearInterval(otpResendInterval);
+        otpResendInterval = null;
+      }
+
       resendOtpBtn.disabled = false;
       resendOtpBtn.textContent = "Resend Code";
       return;
     }
 
     resendOtpBtn.disabled = true;
-    resendOtpBtn.textContent = `Resend Code (${otpResendSeconds}s)`;
-
-    otpResendSeconds--;
+    resendOtpBtn.textContent = `Resend Code (${remaining}s)`;
   }
 
   updateCountdown();
 
-  if (otpResendSeconds > 0) {
-    otpResendInterval = setInterval(updateCountdown, 1000);
+  if (duration > 0) {
+    otpResendInterval = setInterval(updateCountdown, 250);
   }
 }
 
@@ -1016,12 +1039,32 @@ async function requestPromotionOtp(user, pending) {
 
     showMessage(error.message || "Could not send your verification code.");
 
-    if (otpSection.hidden) {
-      formLocked = false;
-      submitBtn.disabled = false;
-      submitBtn.textContent = "Continue";
-      updateRegistrationStatus();
-    }
+    // The OTP request failed. Allow the customer to correct their details.
+formLocked = false;
+
+nameInput.readOnly = false;
+emailInput.readOnly = false;
+promoInput.readOnly = false;
+
+otpSection.hidden = true;
+otpInput.value = "";
+
+submitBtn.disabled = false;
+submitBtn.textContent = "Continue";
+
+verifyOtpBtn.disabled = true;
+resendOtpBtn.disabled = true;
+
+if (otpResendInterval) {
+  clearInterval(otpResendInterval);
+  otpResendInterval = null;
+}
+
+otpResendSeconds = 0;
+
+resendOtpBtn.textContent = "Resend Code";
+
+updateRegistrationStatus();
 
     resendOtpBtn.disabled = otpResendSeconds > 0;
 
