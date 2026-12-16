@@ -1259,6 +1259,8 @@ int main()
                 [&](const httplib::Request &req,
                     httplib::Response &res)
                 {
+                    std::cout << "[OTP] Request endpoint reached."
+                              << std::endl;
                     FirebaseUser user;
                     Promotion promotion;
 
@@ -1283,6 +1285,9 @@ int main()
                                 {"message", errorMessage}}
                                 .dump(),
                             "application/json");
+
+                        std::cerr << "[OTP] Request preparation failed: "
+                                  << errorMessage << std::endl;
                         return;
                     }
 
@@ -1323,8 +1328,14 @@ int main()
 
                     const std::int64_t expiryTime =
                         currentTime + 600;
-
+                        
                     PromotionOtpResult result;
+
+                    std::cout << "[OTP] Customer ID: "
+                              << user.customerId << std::endl;
+
+                    std::cout << "[OTP] Promotion ID: "
+                              << promotion.promotionId << std::endl;
 
                     bool reservationProcessed = reservePromotionOtpChallenge(
                         firestoreToken,
@@ -1336,6 +1347,12 @@ int main()
                         currentTime,
                         expiryTime,
                         result);
+
+                    std::cout << "[OTP] Reservation result: "
+                              << result.code
+                              << " | "
+                              << result.message
+                              << std::endl;
 
                     // Firestore operation failed.
                     if (!reservationProcessed)
@@ -1545,6 +1562,9 @@ int main()
                         res.set_content(
                             R"({"success":false,"message":"Could not verify your code."})",
                             "application/json");
+
+                        std::cerr << "[OTP] Failed to generate OTP hash."
+                                  << std::endl;
                         return;
                     }
 
