@@ -8,6 +8,9 @@
 #include <stdexcept>
 #include <random>
 #include <algorithm>
+#include <openssl/sha.h>
+#include <cstdint>
+#include <limits>
 
 #include <curl/curl.h>
 
@@ -15,6 +18,7 @@
 #include "firebase_auth.hpp"
 #include "firestore.hpp"
 #include "ticket_number.hpp"
+#include "otp.hpp"
 
 using json = nlohmann::json;
 
@@ -1941,6 +1945,8 @@ bool readDocumentInTransaction(
     char errorBuffer[CURL_ERROR_SIZE] = {};
 
     curl_easy_setopt(curl, CURLOPT_ERRORBUFFER, errorBuffer);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
     curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
@@ -2279,6 +2285,16 @@ bool queryDocumentsInTransaction(
 
         for (const auto &item : data)
         {
+            if (item.contains("error"))
+            {
+                std::cerr
+                    << "Firestore query returned an error: "
+                    << item["error"].dump(2)
+                    << std::endl;
+
+                return false;
+            }
+
             if (item.contains("document"))
             {
                 documents.push_back(item["document"]);
@@ -2355,15 +2371,28 @@ bool commitFirestoreWrites(
         CURLOPT_WRITEFUNCTION,
         firestoreWriteCallback);
 
-    curl_easy_setopt(
-        curl,
-        CURLOPT_WRITEDATA,
-        &response);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+
+    // SSL security and request timeouts
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 
     curl_easy_setopt(
         curl,
         CURLOPT_HTTPHEADER,
         headers);
+
+    // SSL security and request timeouts
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+
+    curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 
     CURLcode result = curl_easy_perform(curl);
 
@@ -2546,9 +2575,13 @@ bool rollbackFirestoreTransaction(
     curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
     curl_easy_setopt(curl, CURLOPT_POST, 1L);
 
-    // Prevent the scheduler from waiting indefinitely.
+    // SSL security and request timeouts.
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+
     curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 60L);
+    curl_easy_setopt(curl, CURLOPT_NOSIGNAL, 1L);
 
     curl_easy_setopt(
         curl,
@@ -3477,11 +3510,31 @@ bool createCustomerRegistration(
     {
         try
         {
-            value = std::stoi(
+            const std::string integerString =
                 document.at("fields")
                     .at(fieldName)
                     .at("integerValue")
-                    .get<std::string>());
+                    .get<std::string>();
+
+            size_t processedCharacters = 0;
+
+            const long long parsedValue =
+                std::stoll(integerString, &processedCharacters);
+
+            // Reject invalid or partially parsed values.
+            if (processedCharacters != integerString.size())
+            {
+                return false;
+            }
+
+            // Ensure the value fits inside a C++ int.
+            if (parsedValue < std::numeric_limits<int>::min() ||
+                parsedValue > std::numeric_limits<int>::max())
+            {
+                return false;
+            }
+
+            value = static_cast<int>(parsedValue);
 
             return true;
         }
@@ -3519,40 +3572,9 @@ bool createCustomerRegistration(
         }
 
         branch.branchId = branchId;
-        std::cout << "\nDEBUG: Reading branch ID: "
-                  << branchId << std::endl;
-
-        if (branchDocument.contains("name"))
-        {
-            std::cout << "DEBUG: Firestore document path: "
-                      << branchDocument["name"].get<std::string>()
-                      << std::endl;
-        }
-
-        if (branchDocument.contains("fields"))
-        {
-            std::cout << "DEBUG: Firestore fields: "
-                      << branchDocument["fields"].dump(2)
-                      << std::endl;
-        }
-
-        branch.branchName =
-            getStringField(branchDocument, "branchName");
+        branch.branchName = getStringField(branchDocument, "branchName");
         branch.branchAddress =
             getStringField(branchDocument, "branchAddress");
-
-        if (branchDocument.contains("fields") &&
-            branchDocument["fields"].contains("branchCapacity"))
-        {
-            std::cout << "DEBUG branchCapacity from Firestore: "
-                      << branchDocument["fields"]["branchCapacity"].dump()
-                      << std::endl;
-        }
-        else
-        {
-            std::cout << "DEBUG: branchCapacity field is missing."
-                      << std::endl;
-        }
 
         if (!getIntegerField(
                 branchDocument,
@@ -3781,7 +3803,138 @@ bool createCustomerRegistration(
             return false;
         }
 
-        // 7. Prepare the new registration document.
+        // 7. Verify that this customer has verified
+        // their email for this exact promotion.
+        const std::string verificationDocumentId =
+            getPromotionVerificationDocumentId(
+                registration.customerId,
+                registration.promotionId);
+
+        const std::string verificationDocumentPath =
+            basePath + "promotionVerifications/" +
+            verificationDocumentId;
+
+        json verificationDocument;
+        bool verificationExists = false;
+
+        if (verificationDocumentId.empty() ||
+            !readDocumentInTransaction(
+                token,
+                verificationDocumentPath,
+                transactionId,
+                verificationDocument,
+                verificationExists))
+        {
+            rollback();
+            result.code = "OTP_CHECK_FAILED";
+            result.message =
+                "Could not verify your email verification.";
+            return false;
+        }
+
+        if (!verificationExists)
+        {
+            rollback();
+            result.code = "OTP_REQUIRED";
+            result.message =
+                "Please verify your email before registering.";
+            return false;
+        }
+
+        // Normalize the registration email to lowercase.
+        std::string normalizedRegistrationEmail =
+            registration.email;
+
+        std::transform(
+            normalizedRegistrationEmail.begin(),
+            normalizedRegistrationEmail.end(),
+            normalizedRegistrationEmail.begin(),
+            [](unsigned char character)
+            {
+                if (character >= 'A' && character <= 'Z')
+                    return static_cast<char>(character - 'A' + 'a');
+
+                return static_cast<char>(character);
+            });
+
+        // Validate the verification document.
+        bool otpIdentityMatches = false;
+        bool otpVerified = false;
+        bool otpConsumed = true;
+        std::string otpStatus;
+
+        try
+        {
+            const auto &otpFields =
+                verificationDocument.at("fields");
+
+            otpIdentityMatches =
+                otpFields.at("customerId")
+                        .at("stringValue")
+                        .get<std::string>() ==
+                    registration.customerId &&
+
+                otpFields.at("email")
+                        .at("stringValue")
+                        .get<std::string>() ==
+                    normalizedRegistrationEmail &&
+
+                otpFields.at("promotionId")
+                        .at("stringValue")
+                        .get<std::string>() ==
+                    registration.promotionId;
+
+            otpVerified =
+                otpFields.at("verified")
+                    .at("booleanValue")
+                    .get<bool>();
+
+            otpConsumed =
+                otpFields.at("consumed")
+                    .at("booleanValue")
+                    .get<bool>();
+
+            otpStatus =
+                otpFields.at("status")
+                    .at("stringValue")
+                    .get<std::string>();
+        }
+        catch (...)
+        {
+            rollback();
+            result.code = "INVALID_OTP_RECORD";
+            result.message =
+                "Email verification could not be validated.";
+            return false;
+        }
+
+        if (!otpIdentityMatches)
+        {
+            rollback();
+            result.code = "OTP_IDENTITY_MISMATCH";
+            result.message =
+                "Email verification does not match this registration.";
+            return false;
+        }
+
+        if (otpConsumed)
+        {
+            rollback();
+            result.code = "OTP_ALREADY_USED";
+            result.message =
+                "This email verification has already been used.";
+            return false;
+        }
+
+        if (!otpVerified || otpStatus != "verified")
+        {
+            rollback();
+            result.code = "OTP_REQUIRED";
+            result.message =
+                "Please verify your email before registering.";
+            return false;
+        }
+
         const std::string registrationId =
             generateRegistrationId();
 
@@ -3817,10 +3970,25 @@ bool createCustomerRegistration(
         json branchWrite = {
             {"transform", {{"document", selectedBranchPath}, {"fieldTransforms", json::array({{{"fieldPath", "registrationVersion"}, {"increment", {{"integerValue", "1"}}}}})}}}};
 
-        json writes = json::array({branchWrite,
-                                   registrationWrite});
+        // 9. Consume the promotion-specific email verification.
+        json otpConsumedFields = {
+            {"consumed", {{"booleanValue", true}}},
+            {"status", {{"stringValue", "consumed"}}}};
 
-        // 9. Commit both writes atomically.
+        json otpWrite = {
+            {"update",
+             {{"name", verificationDocumentPath},
+              {"fields", otpConsumedFields}}},
+            {"updateMask",
+             {{"fieldPaths", json::array({"consumed",
+                                          "status"})}}}};
+
+        // 10. Commit all three writes atomically.
+        json writes = json::array({branchWrite,
+                                   registrationWrite,
+                                   otpWrite});
+
+        // 11. Commit all three write atomically.
         long httpCode = 0;
         std::string errorStatus;
 
@@ -3863,4 +4031,585 @@ bool createCustomerRegistration(
         "The branch is receiving registrations. Please try again.";
 
     return false;
+}
+
+// ======================================================
+// PROMOTION-SPECIFIC EMAIL OTP IMPLEMENTATION
+// ======================================================
+
+static const std::string OTP_DOCUMENT_PREFIX =
+    "projects/qless-8905c/databases/(default)/documents/promotionVerifications/";
+
+static std::string getOtpDocumentPath(const std::string &documentId)
+{
+    return OTP_DOCUMENT_PREFIX + documentId;
+}
+
+std::string getPromotionVerificationDocumentId(
+    const std::string &customerId,
+    const std::string &promotionId)
+{
+    if (customerId.empty() || promotionId.empty())
+        return "";
+
+    std::string source = customerId + "|" + promotionId;
+
+    unsigned char hash[SHA256_DIGEST_LENGTH];
+
+    SHA256(
+        reinterpret_cast<const unsigned char *>(source.data()),
+        source.size(),
+        hash);
+
+    std::ostringstream output;
+    output << std::hex << std::setfill('0');
+
+    for (unsigned char byte : hash)
+        output << std::setw(2) << static_cast<int>(byte);
+
+    return output.str();
+}
+
+static std::string getOtpString(
+    const json &document,
+    const std::string &field)
+{
+    try
+    {
+        return document.at("fields").at(field).at("stringValue").get<std::string>();
+    }
+    catch (...)
+    {
+        return "";
+    }
+}
+
+static std::int64_t getOtpInteger(
+    const json &document,
+    const std::string &field)
+{
+    try
+    {
+        std::string value = document.at("fields").at(field).at("integerValue").get<std::string>();
+
+        return std::stoll(value);
+    }
+    catch (...)
+    {
+        return 0;
+    }
+}
+
+static bool getOtpBoolean(
+    const json &document,
+    const std::string &field)
+{
+    try
+    {
+        return document.at("fields").at(field).at("booleanValue").get<bool>();
+    }
+    catch (...)
+    {
+        return false;
+    }
+}
+
+static bool saveOtpDocumentFields(
+    const std::string &token,
+    const std::string &transactionId,
+    const std::string &documentId,
+    const json &fields,
+    bool documentAlreadyExists)
+{
+    json write = {
+        {"update", {{"name", getOtpDocumentPath(documentId)}, {"fields", fields}}}};
+
+    // First request creates the document.
+    // Resends and verification operations update an existing document.
+    if (documentAlreadyExists)
+    {
+        write["currentDocument"] = {
+            {"exists", true}};
+    }
+    else
+    {
+        write["currentDocument"] = {
+            {"exists", false}};
+    }
+
+    json writes = json::array({write});
+
+    long httpCode = 0;
+    std::string errorStatus;
+
+    bool committed = commitFirestoreWrites(
+        token,
+        transactionId,
+        writes,
+        httpCode,
+        errorStatus);
+
+    if (!committed)
+    {
+        std::cerr << "OTP Firestore write failed. HTTP: "
+                  << httpCode
+                  << " Status: "
+                  << errorStatus
+                  << std::endl;
+
+        rollbackFirestoreTransaction(token, transactionId);
+    }
+
+    return committed;
+}
+
+// ------------------------------------------------------
+// RESERVE OTP CHALLENGE
+// ------------------------------------------------------
+
+bool reservePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &email,
+    const std::string &promotionId,
+    const std::string &challengeId,
+    const std::string &otpHash,
+    std::int64_t currentTime,
+    std::int64_t expiryTime,
+    PromotionOtpResult &result)
+{
+    result = PromotionOtpResult{};
+
+    if (token.empty() ||
+        customerId.empty() ||
+        email.empty() ||
+        promotionId.empty() ||
+        challengeId.empty() ||
+        otpHash.empty() ||
+        expiryTime <= currentTime)
+    {
+        result.code = "INVALID_REQUEST";
+        result.message = "Invalid OTP challenge details.";
+        return false;
+    }
+
+    std::string transactionId;
+
+    if (!beginFirestoreTransaction(token, transactionId))
+        return false;
+
+    json document;
+    bool exists = false;
+
+    if (!readDocumentInTransaction(
+            token,
+            getOtpDocumentPath(challengeId),
+            transactionId,
+            document,
+            exists))
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    if (exists)
+    {
+        std::string savedCustomer =
+            getOtpString(document, "customerId");
+
+        std::string savedEmail =
+            getOtpString(document, "email");
+
+        std::string savedPromotion =
+            getOtpString(document, "promotionId");
+
+        if (savedCustomer != customerId ||
+            savedEmail != email ||
+            savedPromotion != promotionId)
+        {
+            rollbackFirestoreTransaction(token, transactionId);
+
+            result.code = "IDENTITY_MISMATCH";
+            result.message = "OTP verification identity mismatch.";
+            return true;
+        }
+
+        if (getOtpBoolean(document, "consumed"))
+        {
+            rollbackFirestoreTransaction(token, transactionId);
+
+            result.code = "OTP_CONSUMED";
+            result.alreadyConsumed = true;
+            result.message = "This promotion verification has already been used.";
+            return true;
+        }
+
+        if (getOtpBoolean(document, "verified"))
+        {
+            rollbackFirestoreTransaction(token, transactionId);
+
+            result.success = true;
+            result.alreadyVerified = true;
+            result.code = "ALREADY_VERIFIED";
+            result.message = "Email already verified for this promotion.";
+            return true;
+        }
+
+        std::int64_t lastSent =
+            getOtpInteger(document, "lastSentAt");
+
+        std::int64_t secondsSinceLastSend =
+            currentTime - lastSent;
+
+        if (lastSent > 0 && secondsSinceLastSend < 60)
+        {
+            rollbackFirestoreTransaction(token, transactionId);
+
+            result.code = "RESEND_COOLDOWN";
+            result.resendAfterSeconds =
+                static_cast<int>(60 - secondsSinceLastSend);
+
+            result.message = "Please wait before requesting another code.";
+            return true;
+        }
+    }
+
+    json fields = {
+        {"customerId", {{"stringValue", customerId}}},
+        {"email", {{"stringValue", email}}},
+        {"promotionId", {{"stringValue", promotionId}}},
+        {"otpHash", {{"stringValue", otpHash}}},
+        {"status", {{"stringValue", "pendingDelivery"}}},
+        {"attempts", {{"integerValue", "0"}}},
+        {"verified", {{"booleanValue", false}}},
+        {"consumed", {{"booleanValue", false}}},
+        {"lastSentAt", {{"integerValue", std::to_string(currentTime)}}},
+        {"expiresAt", {{"integerValue", std::to_string(expiryTime)}}}};
+
+    if (!saveOtpDocumentFields(
+            token,
+            transactionId,
+            challengeId,
+            fields,
+            exists))
+    {
+        result.code = "FIRESTORE_WRITE_FAILED";
+        result.message = "Could not reserve the OTP challenge.";
+        return false;
+    }
+
+    result.success = true;
+    result.code = "OTP_RESERVED";
+    result.message = "OTP challenge reserved.";
+
+    return true;
+}
+
+// ------------------------------------------------------
+// ACTIVATE OTP AFTER SUCCESSFUL EMAIL DELIVERY
+// ------------------------------------------------------
+
+bool activatePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &promotionId,
+    const std::string &challengeId)
+{
+    std::string transactionId;
+
+    if (!beginFirestoreTransaction(token, transactionId))
+        return false;
+
+    json document;
+    bool exists = false;
+
+    if (!readDocumentInTransaction(
+            token,
+            getOtpDocumentPath(challengeId),
+            transactionId,
+            document,
+            exists) ||
+        !exists)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    std::string savedCustomer =
+        getOtpString(document, "customerId");
+
+    std::string savedPromotion =
+        getOtpString(document, "promotionId");
+
+    std::string savedStatus =
+        getOtpString(document, "status");
+
+    if (savedCustomer != customerId ||
+        savedPromotion != promotionId ||
+        savedStatus != "pendingDelivery")
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    json fields = document["fields"];
+    fields["status"] = {{"stringValue", "active"}};
+
+    return saveOtpDocumentFields(
+        token,
+        transactionId,
+        challengeId,
+        fields,
+        true);
+}
+
+// ------------------------------------------------------
+// INVALIDATE OTP IF EMAIL DELIVERY FAILS
+// ------------------------------------------------------
+
+bool invalidatePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &promotionId,
+    const std::string &challengeId)
+{
+    std::string transactionId;
+
+    if (!beginFirestoreTransaction(token, transactionId))
+        return false;
+
+    json document;
+    bool exists = false;
+
+    if (!readDocumentInTransaction(
+            token,
+            getOtpDocumentPath(challengeId),
+            transactionId,
+            document,
+            exists) ||
+        !exists)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    if (getOtpString(document, "customerId") != customerId ||
+        getOtpString(document, "promotionId") != promotionId)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    json fields = document["fields"];
+
+    fields["status"] = {{"stringValue", "deliveryFailed"}};
+    fields["otpHash"] = {{"stringValue", ""}};
+    fields["lastSentAt"] = {{"integerValue", "0"}};
+
+    return saveOtpDocumentFields(
+        token,
+        transactionId,
+        challengeId,
+        fields, true);
+}
+
+// ------------------------------------------------------
+// VERIFY CUSTOMER OTP
+// ------------------------------------------------------
+
+bool verifyPromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &email,
+    const std::string &promotionId,
+    const std::string &providedOtpHash,
+    std::int64_t currentTime,
+    PromotionOtpResult &result)
+{
+    result = PromotionOtpResult{};
+
+    std::string challengeId =
+        getPromotionVerificationDocumentId(customerId, promotionId);
+
+    if (token.empty() ||
+        customerId.empty() ||
+        email.empty() ||
+        promotionId.empty() ||
+        providedOtpHash.empty() ||
+        challengeId.empty())
+    {
+        result.code = "INVALID_REQUEST";
+        result.message = "Invalid OTP verification request.";
+        return false;
+    }
+
+    std::string transactionId;
+
+    if (!beginFirestoreTransaction(token, transactionId))
+        return false;
+
+    json document;
+    bool exists = false;
+
+    if (!readDocumentInTransaction(
+            token,
+            getOtpDocumentPath(challengeId),
+            transactionId,
+            document,
+            exists))
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+        return false;
+    }
+
+    if (!exists)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.code = "OTP_NOT_FOUND";
+        result.message = "Request an OTP before verifying.";
+        return true;
+    }
+
+    if (getOtpString(document, "customerId") != customerId ||
+        getOtpString(document, "email") != email ||
+        getOtpString(document, "promotionId") != promotionId)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.code = "IDENTITY_MISMATCH";
+        result.message = "OTP verification identity mismatch.";
+        return true;
+    }
+
+    if (getOtpBoolean(document, "consumed"))
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.code = "OTP_CONSUMED";
+        result.alreadyConsumed = true;
+        result.message = "This OTP verification has already been used.";
+        return true;
+    }
+
+    if (getOtpBoolean(document, "verified"))
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.success = true;
+        result.alreadyVerified = true;
+        result.code = "ALREADY_VERIFIED";
+        result.message = "Email already verified for this promotion.";
+        return true;
+    }
+
+    std::string status = getOtpString(document, "status");
+
+    if (status != "active")
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.code = "OTP_NOT_ACTIVE";
+        result.message = "The OTP is not ready for verification. Please try again.";
+        return true;
+    }
+
+    std::int64_t expiryTime =
+        getOtpInteger(document, "expiresAt");
+
+    if (currentTime >= expiryTime)
+    {
+        json fields = document["fields"];
+
+        fields["status"] = {{"stringValue", "expired"}};
+        fields["otpHash"] = {{"stringValue", ""}};
+
+        if (!saveOtpDocumentFields(
+                token,
+                transactionId,
+                challengeId,
+                fields, true))
+        {
+            return false;
+        }
+
+        result.code = "OTP_EXPIRED";
+        result.message = "This OTP has expired. Request a new one.";
+        return true;
+    }
+
+    int attempts = static_cast<int>(
+        getOtpInteger(document, "attempts"));
+
+    if (attempts >= 5)
+    {
+        rollbackFirestoreTransaction(token, transactionId);
+
+        result.code = "OTP_LOCKED";
+        result.message = "Too many incorrect attempts. Request a new OTP.";
+        result.attemptsRemaining = 0;
+        return true;
+    }
+
+    std::string expectedHash =
+        getOtpString(document, "otpHash");
+
+    if (!comparePromotionOtpHashes(
+            expectedHash,
+            providedOtpHash))
+    {
+        attempts++;
+
+        json fields = document["fields"];
+
+        fields["attempts"] = {
+            {"integerValue", std::to_string(attempts)}};
+
+        if (attempts >= 5)
+        {
+            fields["status"] = {{"stringValue", "locked"}};
+            fields["otpHash"] = {{"stringValue", ""}};
+        }
+
+        if (!saveOtpDocumentFields(
+                token,
+                transactionId,
+                challengeId,
+                fields, true))
+        {
+            return false;
+        }
+
+        result.code = "INVALID_OTP";
+        result.attemptsRemaining = 5 - attempts;
+        result.message = attempts >= 5
+                             ? "Too many incorrect attempts. Request a new OTP."
+                             : "Incorrect OTP. Please try again.";
+
+        return true;
+    }
+
+    json fields = document["fields"];
+
+    fields["verified"] = {{"booleanValue", true}};
+    fields["status"] = {{"stringValue", "verified"}};
+    fields["otpHash"] = {{"stringValue", ""}};
+    fields["verifiedAt"] = {
+        {"integerValue", std::to_string(currentTime)}};
+
+    if (!saveOtpDocumentFields(
+            token,
+            transactionId,
+            challengeId,
+            fields, true))
+    {
+        return false;
+    }
+
+    result.success = true;
+    result.code = "OTP_VERIFIED";
+    result.message = "Email successfully verified for this promotion.";
+    result.attemptsRemaining = 5 - attempts;
+
+    return true;
 }

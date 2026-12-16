@@ -141,13 +141,14 @@ bool validateRegistration(
         return false;
     }
 
-    // CHECK 2: Customer email must be verified in Firebase Authentication.
+    // CHECK 2: Customer email must match the Firebase account.
     if (!verifyCustomerEmail(
             accessToken,
             registration.customerId,
             registration.email))
     {
-        std::cout << "Rejected: Customer email is not verified or does not match." << std::endl;
+        std::cout << "Rejected: Customer email does not match the database."
+                  << std::endl;
         return false;
     }
 

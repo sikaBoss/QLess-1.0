@@ -855,7 +855,6 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
 
         // Store the intended service date for each customer.
         std::vector<std::string> intendedDates;
-
         for (const Registration &registration : branchRegistrations)
         {
             std::string intendedDate =
@@ -863,10 +862,11 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
 
             if (intendedDate.empty() || dateToDays(intendedDate) == -1)
             {
-                std::cout << "Invalid service date for registration: "
+                std::cout << "Skipping registration with invalid service date: "
                           << registration.registrationId << "\n";
 
-                return {};
+                intendedDates.push_back("");
+                continue;
             }
 
             intendedDates.push_back(intendedDate);
@@ -878,6 +878,10 @@ std::vector<BranchScheduleResult> scheduleRegistrationsByBranch(
 
         for (const std::string &intendedDate : intendedDates)
         {
+            // Invalid registrations were already skipped above.
+            if (intendedDate.empty())
+                continue;
+
             long long intendedDay = dateToDays(intendedDate);
 
             if (intendedDay < promotionStart ||

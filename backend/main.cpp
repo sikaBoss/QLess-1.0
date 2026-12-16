@@ -8,13 +8,14 @@
 #include <iomanip>
 #include <sstream>
 #include <cctype>
+#include <algorithm>
 
 #include "httplib.h"
 #include "firebase_auth.hpp"
 #include "json.hpp"
 #include "scheduler_runner.hpp"
 #include "firestore.hpp"
-
+#include "otp.hpp"
 
 using json = nlohmann::json;
 
@@ -171,7 +172,8 @@ int getGhanaCurrentMinutes()
     return utc->tm_hour * 60 + utc->tm_min;
 }
 
-// =====================================================
+
+// ======================================================
 // REGISTRATION WINDOW VALIDATION
 // =====================================================
 
@@ -430,16 +432,6 @@ int main()
                         return;
                     }
 
-                    // Require verified email.
-                    if (!user.emailVerified)
-                    {
-                        res.status = 403;
-                        res.set_content(
-                            R"({"message":"Please verify your email first."})",
-                            "application/json");
-                        return;
-                    }
-
                     // Read request body.
                     json requestData;
 
@@ -615,15 +607,6 @@ int main()
                         res.status = 401;
                         res.set_content(
                             R"({"message":"Invalid or expired login session."})",
-                            "application/json");
-                        return;
-                    }
-
-                    if (!user.emailVerified)
-                    {
-                        res.status = 403;
-                        res.set_content(
-                            R"({"message":"Please verify your email first."})",
                             "application/json");
                         return;
                     }
@@ -836,15 +819,6 @@ int main()
                         res.status = 401;
                         res.set_content(
                             R"({"success":false,"message":"Your login session is invalid or expired."})",
-                            "application/json");
-                        return;
-                    }
-
-                    if (!user.emailVerified)
-                    {
-                        res.status = 403;
-                        res.set_content(
-                            R"({"success":false,"message":"Please verify your email first."})",
                             "application/json");
                         return;
                     }
@@ -1125,6 +1099,510 @@ int main()
 
                     res.set_content(
                         response.dump(),
+                        "application/json");
+                });
+
+    // ======================================================
+    // SHARED VALIDATION FOR PROMOTION OTP REQUESTS
+    // ======================================================
+
+    auto prepareOtpRequest = [&](const httplib::Request &req, FirebaseUser &user, Promotion &promotion, std::string &firestoreToken, std::string &normalizedEmail, std::string &errorMessage, int &errorStatus) -> bool
+    {
+        errorStatus = 400;
+        errorMessage = "Invalid OTP request.";
+
+        std::string authorization =
+            req.get_header_value("Authorization");
+
+        const std::string prefix = "Bearer ";
+
+        if (authorization.rfind(prefix, 0) != 0)
+        {
+            errorStatus = 401;
+            errorMessage = "Authentication required.";
+            return false;
+        }
+
+        std::string idToken =
+            authorization.substr(prefix.size());
+
+        if (!getFirebaseAuthenticatedUser(
+                idToken, webApiKey, user))
+        {
+            errorStatus = 401;
+            errorMessage = "Your session has expired. Please sign in again.";
+            return false;
+        }
+
+        normalizedEmail = user.email;
+
+        std::transform(
+            normalizedEmail.begin(),
+            normalizedEmail.end(),
+            normalizedEmail.begin(),
+            [](unsigned char c)
+            {
+                return static_cast<char>(std::tolower(c));
+            });
+
+        try
+        {
+            json body = json::parse(req.body);
+
+            if (!body.contains("sellerId") ||
+                !body.contains("promotionId") ||
+                !body.contains("promoID") ||
+                !body["sellerId"].is_string() ||
+                !body["promotionId"].is_string() ||
+                !body["promoID"].is_string())
+            {
+                errorMessage = "Promotion information is incomplete.";
+                return false;
+            }
+
+            std::string sellerId =
+                body["sellerId"].get<std::string>();
+
+            std::string promotionId =
+                body["promotionId"].get<std::string>();
+
+            std::string suppliedPromoID =
+                body["promoID"].get<std::string>();
+
+            if (sellerId.empty() ||
+                promotionId.empty() ||
+                suppliedPromoID.empty())
+            {
+                errorMessage = "Promotion information is incomplete.";
+                return false;
+            }
+
+            // Prevent invalid Firestore document paths.
+            auto validPathId = [](const std::string &value)
+            {
+                return value.find('/') == std::string::npos &&
+                       value.find('\\') == std::string::npos &&
+                       value != "." &&
+                       value != "..";
+            };
+
+            if (!validPathId(sellerId) ||
+                !validPathId(promotionId))
+            {
+                errorMessage = "Invalid promotion information.";
+                return false;
+            }
+
+            firestoreToken = getFirebaseAccessToken();
+
+            if (firestoreToken.empty())
+            {
+                errorStatus = 503;
+                errorMessage = "Could not connect to the registration service.";
+                return false;
+            }
+
+            if (!loadPromotion(
+                    firestoreToken,
+                    sellerId,
+                    promotionId,
+                    promotion))
+            {
+                errorStatus = 404;
+                errorMessage = "Promotion could not be found.";
+                return false;
+            }
+
+            std::string trustedPromoID = promotion.promoID;
+
+            std::transform(
+                trustedPromoID.begin(),
+                trustedPromoID.end(),
+                trustedPromoID.begin(),
+                [](unsigned char c)
+                {
+                    return static_cast<char>(std::toupper(c));
+                });
+
+            std::transform(
+                suppliedPromoID.begin(),
+                suppliedPromoID.end(),
+                suppliedPromoID.begin(),
+                [](unsigned char c)
+                {
+                    return static_cast<char>(std::toupper(c));
+                });
+
+            if (trustedPromoID != suppliedPromoID)
+            {
+                errorMessage = "The promotion code is invalid.";
+                return false;
+            }
+
+            return true;
+        }
+        catch (const std::exception &error)
+        {
+            std::cerr << "OTP request validation error: "
+                      << error.what() << std::endl;
+
+            errorMessage = "Invalid request information.";
+            return false;
+        }
+    };
+
+    // ======================================================
+    // REQUEST PROMOTION EMAIL OTP
+    // ======================================================
+
+    server.Post("/api/registration-otp/request",
+                [&](const httplib::Request &req,
+                    httplib::Response &res)
+                {
+                    FirebaseUser user;
+                    Promotion promotion;
+
+                    std::string firestoreToken;
+                    std::string normalizedEmail;
+                    std::string errorMessage;
+                    int errorStatus = 400;
+
+                    if (!prepareOtpRequest(
+                            req,
+                            user,
+                            promotion,
+                            firestoreToken,
+                            normalizedEmail,
+                            errorMessage,
+                            errorStatus))
+                    {
+                        res.status = errorStatus;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", errorMessage}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    const std::string challengeId =
+                        getPromotionVerificationDocumentId(
+                            user.customerId,
+                            promotion.promotionId);
+
+                    std::string otp;
+
+                    if (!generatePromotionOtp(otp))
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            R"({"success":false,"message":"Could not generate a verification code."})",
+                            "application/json");
+                        return;
+                    }
+
+                    std::string otpHash;
+
+                    if (!hashPromotionOtp(
+                            user.customerId,
+                            normalizedEmail,
+                            promotion.promotionId,
+                            otp,
+                            otpHash))
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            R"({"success":false,"message":"Could not prepare your verification code."})",
+                            "application/json");
+                        return;
+                    }
+
+                    const std::int64_t currentTime =
+                        static_cast<std::int64_t>(std::time(nullptr));
+
+                    const std::int64_t expiryTime =
+                        currentTime + 600;
+
+                    PromotionOtpResult result;
+
+                    bool reservationProcessed = reservePromotionOtpChallenge(
+                        firestoreToken,
+                        user.customerId,
+                        normalizedEmail,
+                        promotion.promotionId,
+                        challengeId,
+                        otpHash,
+                        currentTime,
+                        expiryTime,
+                        result);
+
+                    // Firestore operation failed.
+                    if (!reservationProcessed)
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", result.message.empty()
+                                                ? "Could not prepare your verification code."
+                                                : result.message}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // Customer has already verified this promotion.
+                    if (result.alreadyVerified)
+                    {
+                        res.status = 200;
+                        res.set_content(
+                            json{
+                                {"success", true},
+                                {"alreadyVerified", true},
+                                {"message", "Your email is already verified for this promotion."}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // Verification has already been consumed.
+                    if (result.alreadyConsumed)
+                    {
+                        res.status = 409;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"code", "OTP_CONSUMED"},
+                                {"message", "You have already registered for this promotion."}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // Resend cooldown is still active.
+                    if (result.resendAfterSeconds > 0)
+                    {
+                        res.status = 429;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", "Please wait before requesting another code."},
+                                {"resendAfterSeconds", result.resendAfterSeconds}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // Firestore operation succeeded, but no OTP was reserved.
+                    if (!result.success)
+                    {
+                        res.status = 400;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", result.message.empty()
+                                                ? "Could not request a verification code."
+                                                : result.message}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    std::string deliveryError;
+
+                    if (!sendPromotionOtpEmail(
+                            normalizedEmail,
+                            user.email,
+                            promotion.promoID,
+                            otp,
+                            deliveryError))
+                    {
+                        invalidatePromotionOtpChallenge(
+                            firestoreToken,
+                            user.customerId,
+                            promotion.promotionId,
+                            challengeId);
+
+                        std::cerr << "OTP email delivery failed: "
+                                  << deliveryError << std::endl;
+
+                        res.status = 502;
+                        res.set_content(
+                            R"({"success":false,"message":"We could not send your verification code. Please try again."})",
+                            "application/json");
+                        return;
+                    }
+
+                    if (!activatePromotionOtpChallenge(
+                            firestoreToken,
+                            user.customerId,
+                            promotion.promotionId,
+                            challengeId))
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            R"({"success":false,"message":"Your email was sent, but verification could not be activated. Please contact support."})",
+                            "application/json");
+                        return;
+                    }
+
+                    res.status = 200;
+                    res.set_content(
+                        R"({"success":true,"message":"A verification code has been sent to your email.","expiresIn":600,"resendAfterSeconds":60})",
+                        "application/json");
+                });
+
+    // ======================================================
+    // VERIFY PROMOTION EMAIL OTP
+    // ======================================================
+
+    server.Post("/api/registration-otp/verify",
+                [&](const httplib::Request &req,
+                    httplib::Response &res)
+                {
+                    FirebaseUser user;
+                    Promotion promotion;
+
+                    std::string firestoreToken;
+                    std::string normalizedEmail;
+                    std::string errorMessage;
+                    int errorStatus = 400;
+
+                    if (!prepareOtpRequest(
+                            req,
+                            user,
+                            promotion,
+                            firestoreToken,
+                            normalizedEmail,
+                            errorMessage,
+                            errorStatus))
+                    {
+                        res.status = errorStatus;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", errorMessage}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    json body;
+
+                    try
+                    {
+                        body = json::parse(req.body);
+                    }
+                    catch (...)
+                    {
+                        res.status = 400;
+                        res.set_content(
+                            R"({"success":false,"message":"Invalid request information."})",
+                            "application/json");
+                        return;
+                    }
+
+                    if (!body.contains("otp") ||
+                        !body["otp"].is_string())
+                    {
+                        res.status = 400;
+                        res.set_content(
+                            R"({"success":false,"message":"Enter your six-digit verification code."})",
+                            "application/json");
+                        return;
+                    }
+
+                    std::string otp =
+                        body["otp"].get<std::string>();
+
+                    if (otp.length() != 6 ||
+                        !std::all_of(
+                            otp.begin(),
+                            otp.end(),
+                            [](unsigned char c)
+                            {
+                                return std::isdigit(c);
+                            }))
+                    {
+                        res.status = 400;
+                        res.set_content(
+                            R"({"success":false,"message":"The verification code must contain six digits."})",
+                            "application/json");
+                        return;
+                    }
+
+                    std::string providedHash;
+
+                    if (!hashPromotionOtp(
+                            user.customerId,
+                            normalizedEmail,
+                            promotion.promotionId,
+                            otp,
+                            providedHash))
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            R"({"success":false,"message":"Could not verify your code."})",
+                            "application/json");
+                        return;
+                    }
+
+                    const std::int64_t currentTime =
+                        static_cast<std::int64_t>(std::time(nullptr));
+
+                    PromotionOtpResult result;
+
+                    bool verificationProcessed = verifyPromotionOtpChallenge(
+                        firestoreToken,
+                        user.customerId,
+                        normalizedEmail,
+                        promotion.promotionId,
+                        providedHash,
+                        currentTime,
+                        result);
+
+                    // Firestore operation itself failed.
+                    if (!verificationProcessed)
+                    {
+                        res.status = 500;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"verified", false},
+                                {"message", "Could not verify your code. Please try again."}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // Firestore operation succeeded, but the OTP was incorrect,
+                    // expired, locked, or otherwise invalid.
+                    if (!result.success)
+                    {
+                        res.status = 400;
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"verified", false},
+                                {"code", result.code},
+                                {"message", result.message.empty()
+                                                ? "The verification code is incorrect or expired."
+                                                : result.message},
+                                {"attemptsRemaining", result.attemptsRemaining}}
+                                .dump(),
+                            "application/json");
+                        return;
+                    }
+
+                    // OTP successfully verified.
+                    res.status = 200;
+                    res.set_content(
+                        json{
+                            {"success", true},
+                            {"verified", true},
+                            {"message", "Your email has been verified for this promotion."}}
+                            .dump(),
                         "application/json");
                 });
 

@@ -23,6 +23,7 @@ RUN g++ -std=c++17 \
     scheduler_runner.cpp \
     ticket.cpp \
     ticket_number.cpp \
+    otp.cpp \
     -o qless \
     $(pkg-config --cflags --libs libcurl openssl) \
     -pthread

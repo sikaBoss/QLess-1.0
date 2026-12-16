@@ -507,12 +507,6 @@ bool verifyCustomerEmail(
             return false;
         }
 
-        if (!user.contains("emailVerified") ||
-            !user["emailVerified"].get<bool>())
-        {
-            return false;
-        }
-
         if (!user.contains("email"))
             return false;
 

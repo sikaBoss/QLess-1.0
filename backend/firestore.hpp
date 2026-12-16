@@ -1,8 +1,11 @@
+
 #ifndef FIRESTORE_HPP
 #define FIRESTORE_HPP
 
 #include <string>
 #include <vector>
+#include <cstdint>
+
 #include "scheduler.hpp"
 #include "json.hpp"
 
@@ -173,5 +176,64 @@ bool loadPromotionBranches(
     const std::string &sellerId,
     const std::vector<std::string> &branchIds,
     std::vector<Branch> &branches);
+
+std::string getPromotionVerificationDocumentId(
+    const std::string &customerId,
+    const std::string &promotionId);
+
+// ======================================================
+// PROMOTION-SPECIFIC EMAIL OTP
+// ======================================================
+
+struct PromotionOtpResult
+{
+    bool success = false;
+    bool alreadyVerified = false;
+    bool alreadyConsumed = false;
+
+    std::string code;
+    std::string message;
+
+    int attemptsRemaining = 5;
+    int resendAfterSeconds = 0;
+};
+
+// Reserves an OTP challenge before sending the email.
+// The challenge starts in pendingDelivery state.
+bool reservePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &email,
+    const std::string &promotionId,
+    const std::string &challengeId,
+    const std::string &otpHash,
+    std::int64_t currentTime,
+    std::int64_t expiryTime,
+    PromotionOtpResult &result);
+
+// Activates a challenge after Brevo confirms delivery.
+bool activatePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &promotionId,
+    const std::string &challengeId);
+
+// Invalidates a challenge if email delivery fails.
+bool invalidatePromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &promotionId,
+    const std::string &challengeId);
+
+// Checks an OTP and updates attempts or verification status
+// atomically inside a Firestore transaction.
+bool verifyPromotionOtpChallenge(
+    const std::string &token,
+    const std::string &customerId,
+    const std::string &email,
+    const std::string &promotionId,
+    const std::string &providedOtpHash,
+    std::int64_t currentTime,
+    PromotionOtpResult &result);
 
 #endif
