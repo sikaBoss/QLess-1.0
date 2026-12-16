@@ -900,8 +900,28 @@ async function processScannedTicket(decodedText) {
       return;
     }
 
+    if (qrData.sellerId !== currentStaff.sellerId) {
+      scanMessage.textContent =
+        "Ticket rejected. This ticket belongs to another seller.";
+
+      return;
+    }
+
+    if (qrData.branchId !== selectedBranchId) {
+      scanMessage.textContent =
+        "Ticket rejected. This ticket belongs to another branch.";
+
+      return;
+    }
+
+    if (qrData.promotionId !== selectedPromotionId) {
+      scanMessage.textContent =
+        "Ticket rejected. This ticket belongs to another promotion.";
+
+      return;
+    }
+
     if (
-      qrData.sellerId !== currentStaff.sellerId ||
       !hasActiveAssignment(
         selectedBranchAssignments,
         qrData.sellerId,
@@ -910,7 +930,7 @@ async function processScannedTicket(decodedText) {
       )
     ) {
       scanMessage.textContent =
-        "Ticket rejected. You are not assigned to this promotion and branch.";
+        "Ticket rejected. You do not have an active assignment for this ticket.";
 
       return;
     }

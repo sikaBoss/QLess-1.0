@@ -203,6 +203,24 @@ function createLocalDateTime(dateString, timeString) {
   );
 }
 
+async function readBackendResponse(response) {
+  const responseText = await response.text();
+
+  if (!responseText.trim()) {
+    throw new Error(
+      `The backend returned an empty response (HTTP ${response.status}).`,
+    );
+  }
+
+  try {
+    return JSON.parse(responseText);
+  } catch (error) {
+    throw new Error(
+      `The backend returned an invalid JSON response (HTTP ${response.status}).`,
+    );
+  }
+}
+
 // ==========================================
 // CHECK AUTOMATIC REGISTRATION SCHEDULE
 // ==========================================
@@ -883,6 +901,8 @@ function lockRegistrationForOtp() {
   otpInput.focus();
 }
 
+
+
 async function requestPromotionOtp(user, pending) {
   if (otpActionInProgress) return false;
 
@@ -914,7 +934,7 @@ async function requestPromotionOtp(user, pending) {
       },
     );
 
-    const result = await response.json();
+    const result = await readBackendResponse(response);
 
     // Customer has already consumed their OTP through registration.
     if (result.code === "OTP_CONSUMED") {
@@ -1059,7 +1079,7 @@ async function verifyPromotionOtp() {
       }),
     });
 
-    const result = await response.json();
+    const result = await readBackendResponse(response);
 
     if (!response.ok || result.verified !== true) {
       const attemptsMessage =
@@ -1314,7 +1334,7 @@ async function saveRegistration(user, pending) {
       }),
     });
 
-    const result = await response.json();
+    const result = await readBackendResponse(response);
 
     // Handle a branch that has reached its capacity.
     if (result.code === "BRANCH_FULL") {
