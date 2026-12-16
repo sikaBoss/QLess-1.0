@@ -1,11 +1,9 @@
 const BACKEND_URL = "https://qless-backend-jeex.onrender.com";
-
 import { auth, db } from "./firebase.js";
 
 import {
   createUserWithEmailAndPassword,
   signInWithEmailAndPassword,
-  sendEmailVerification,
   onAuthStateChanged,
   reload,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-auth.js";
@@ -49,6 +47,12 @@ const countdownLabel = document.getElementById("countdownLabel");
 const countdownTimer = document.getElementById("countdownTimer");
 
 const countdownStatus = document.getElementById("countdownStatus");
+
+const otpSection = document.getElementById("otpSection");
+const otpInput = document.getElementById("otpInput");
+const otpHint = document.getElementById("otpHint");
+const verifyOtpBtn = document.getElementById("verifyOtpBtn");
+const resendOtpBtn = document.getElementById("resendOtpBtn");
 
 // ==========================================
 // PASSWORD VISIBILITY TOGGLE
@@ -111,6 +115,12 @@ let branchLoadedFor = null;
 let branchLoadPromise = null;
 
 let formLocked = false;
+
+let promotionOtpVerified = false;
+let otpResendInterval = null;
+let otpResendSeconds = 0;
+let otpActionInProgress = false;
+let registrationSubmissionInProgress = false;
 
 const PENDING_REGISTRATION_KEY = "qlessPendingRegistration";
 
@@ -825,20 +835,321 @@ function restorePendingDetails() {
 }
 // Do not automatically restore old pending details.
 // restoreRegistration() handles the correct pending account after sign-in.
+
 // ==========================================
-// SEND EMAIL VERIFICATION
+// PROMOTION EMAIL OTP
 // ==========================================
 
-async function sendVerificationEmail(user) {
-  const signInUrl = new URL("register.html", window.location.href);
-  signInUrl.searchParams.set("accountCreated", "success");
+function startOtpResendCountdown(seconds) {
+  if (otpResendInterval) {
+    clearInterval(otpResendInterval);
+  }
 
-  const actionCodeSettings = {
-    url: signInUrl.toString(),
-    handleCodeInApp: false,
-  };
-  await sendEmailVerification(user, actionCodeSettings);
+  otpResendSeconds = Math.max(0, Number(seconds) || 0);
+
+  function updateCountdown() {
+    if (otpResendSeconds <= 0) {
+      clearInterval(otpResendInterval);
+      otpResendInterval = null;
+      resendOtpBtn.disabled = false;
+      resendOtpBtn.textContent = "Resend Code";
+      return;
+    }
+
+    resendOtpBtn.disabled = true;
+    resendOtpBtn.textContent = `Resend Code (${otpResendSeconds}s)`;
+
+    otpResendSeconds--;
+  }
+
+  updateCountdown();
+
+  if (otpResendSeconds > 0) {
+    otpResendInterval = setInterval(updateCountdown, 1000);
+  }
 }
+
+function lockRegistrationForOtp() {
+  formLocked = true;
+
+  nameInput.readOnly = true;
+  emailInput.readOnly = true;
+  promoInput.readOnly = true;
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = "Verify Your Email";
+
+  otpSection.hidden = false;
+  otpInput.focus();
+}
+
+async function requestPromotionOtp(user, pending) {
+  if (otpActionInProgress) return false;
+
+  if (!user || !selectedPromotion) {
+    showMessage("Please check your promotion details again.");
+    return false;
+  }
+
+  otpActionInProgress = true;
+  verifyOtpBtn.disabled = true;
+  resendOtpBtn.disabled = true;
+
+  try {
+    const idToken = await user.getIdToken(true);
+
+    const response = await fetch(
+      `${BACKEND_URL}/api/registration-otp/request`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${idToken}`,
+        },
+        body: JSON.stringify({
+          sellerId: selectedPromotion.sellerId,
+          promotionId: selectedPromotion.promotionId,
+          promoID: selectedPromotion.promoID,
+        }),
+      },
+    );
+
+    const result = await response.json();
+
+    // Customer has already consumed their OTP through registration.
+    if (result.code === "OTP_CONSUMED") {
+      localStorage.removeItem(PENDING_REGISTRATION_KEY);
+
+      promotionOtpVerified = false;
+      registrationSaved = true;
+      formLocked = true;
+
+      otpSection.hidden = true;
+      otpInput.value = "";
+
+      showMessage(
+        "You have already registered. Redirecting to your ticket...",
+        true,
+      );
+
+      submitBtn.disabled = true;
+      submitBtn.textContent = "Registration Completed";
+
+      setTimeout(function () {
+        window.location.href = "customer-ticket.html";
+      }, 1500);
+
+      return true;
+    }
+
+    // The customer has already verified this promotion.
+    if (response.ok && result.alreadyVerified === true) {
+      promotionOtpVerified = true;
+      otpSection.hidden = true;
+
+      showMessage("Email already verified. Completing registration...", true);
+
+      return await saveRegistration(user, pending);
+    }
+
+    // A code was recently sent. Keep the OTP entry available.
+    if (response.status === 429) {
+      lockRegistrationForOtp();
+
+      otpHint.textContent =
+        "A code was recently sent. Enter the code from your email.";
+
+      startOtpResendCountdown(result.resendAfterSeconds || 60);
+
+      showMessage(
+        result.message || "Please wait before requesting another code.",
+      );
+
+      return false;
+    }
+
+    if (!response.ok || result.success !== true) {
+      throw new Error(
+        result.message || "Could not send your verification code.",
+      );
+    }
+
+    promotionOtpVerified = false;
+
+    lockRegistrationForOtp();
+
+    otpHint.textContent =
+      "Enter the six-digit code sent to your email. The code expires in 10 minutes.";
+
+    otpInput.value = "";
+
+    startOtpResendCountdown(result.resendAfterSeconds || 60);
+
+    showMessage(
+      result.message || "Verification code sent to your email.",
+      true,
+    );
+
+    return true;
+  } catch (error) {
+    console.error("OTP request error:", error);
+
+    showMessage(error.message || "Could not send your verification code.");
+
+    if (otpSection.hidden) {
+      formLocked = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Continue";
+      updateRegistrationStatus();
+    }
+
+    resendOtpBtn.disabled = otpResendSeconds > 0;
+
+    return false;
+  } finally {
+    otpActionInProgress = false;
+
+    if (!registrationSaved) {
+      verifyOtpBtn.disabled = otpSection.hidden;
+
+      resendOtpBtn.disabled = otpSection.hidden || otpResendSeconds > 0;
+    } else {
+      verifyOtpBtn.disabled = true;
+      resendOtpBtn.disabled = true;
+    }
+  }
+}
+
+async function verifyPromotionOtp() {
+  if (otpActionInProgress) return;
+
+  const otp = otpInput.value.trim();
+
+  if (!/^\d{6}$/.test(otp)) {
+    showMessage("Enter the six-digit verification code.");
+    return;
+  }
+
+  const user = auth.currentUser;
+
+  if (!user || !selectedPromotion) {
+    showMessage("Your session has expired. Please sign in again.");
+    return;
+  }
+
+  otpActionInProgress = true;
+  verifyOtpBtn.disabled = true;
+  resendOtpBtn.disabled = true;
+  verifyOtpBtn.textContent = "Verifying...";
+
+  try {
+    const idToken = await user.getIdToken(true);
+
+    const response = await fetch(`${BACKEND_URL}/api/registration-otp/verify`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${idToken}`,
+      },
+      body: JSON.stringify({
+        sellerId: selectedPromotion.sellerId,
+        promotionId: selectedPromotion.promotionId,
+        promoID: selectedPromotion.promoID,
+        otp: otp,
+      }),
+    });
+
+    const result = await response.json();
+
+    if (!response.ok || result.verified !== true) {
+      const attemptsMessage =
+        typeof result.attemptsRemaining === "number"
+          ? ` ${result.attemptsRemaining} attempt(s) remaining.`
+          : "";
+
+      throw new Error(
+        (result.message || "The verification code is incorrect or expired.") +
+          attemptsMessage,
+      );
+    }
+
+    promotionOtpVerified = true;
+    otpSection.hidden = true;
+
+    if (otpResendInterval) {
+      clearInterval(otpResendInterval);
+      otpResendInterval = null;
+    }
+
+    showMessage(
+      "Email verified successfully. Completing registration...",
+      true,
+    );
+
+    const pending = {
+      fullName: nameInput.value.trim(),
+      email: emailInput.value.trim().toLowerCase(),
+      promoID: promoInput.value.trim().toUpperCase(),
+      branchId: branchSelect.value,
+    };
+
+    savePendingDetails();
+
+    await saveRegistration(user, pending);
+  } catch (error) {
+    console.error("OTP verification error:", error);
+    showMessage(error.message || "Could not verify your code.");
+  } finally {
+    otpActionInProgress = false;
+
+    if (promotionOtpVerified || registrationSaved || otpSection.hidden) {
+      verifyOtpBtn.disabled = true;
+      resendOtpBtn.disabled = true;
+    } else {
+      verifyOtpBtn.disabled = false;
+      console.log("OTP RESTORATION COMPLETE");
+      console.log("OTP section hidden:", otpSection.hidden);
+      console.log("Verify button disabled:", verifyOtpBtn.disabled);
+      console.log("Registration saved:", registrationSaved);
+      console.log("Form locked:", formLocked);
+      resendOtpBtn.disabled = otpResendSeconds > 0;
+    }
+
+    verifyOtpBtn.textContent = "Verify Code";
+  }
+}
+
+// OTP BUTTON EVENTS
+
+verifyOtpBtn.addEventListener("click", verifyPromotionOtp);
+
+resendOtpBtn.addEventListener("click", async function () {
+  const user = auth.currentUser;
+
+  if (!user || !selectedPromotion || otpActionInProgress) return;
+
+  const pending = {
+    fullName: nameInput.value.trim(),
+    email: emailInput.value.trim().toLowerCase(),
+    promoID: promoInput.value.trim().toUpperCase(),
+    branchId: branchSelect.value,
+  };
+
+  savePendingDetails();
+
+  await requestPromotionOtp(user, pending);
+});
+
+otpInput.addEventListener("keydown", function (event) {
+  if (event.key === "Enter") {
+    event.preventDefault();
+    verifyPromotionOtp();
+  }
+});
+
+otpInput.addEventListener("input", function () {
+  otpInput.value = otpInput.value.replace(/\D/g, "").slice(0, 6);
+});
 
 function showAvailableBranches(availableBranches) {
   branchSelect.innerHTML =
@@ -879,8 +1190,8 @@ async function saveRegistration(user, pending) {
   registrationSaveInProgress = true;
 
   try {
-    if (!user || !user.emailVerified) {
-      showMessage("Please verify your email first.");
+    if (!user || !promotionOtpVerified) {
+      showMessage("Please verify your email for this promotion first.");
       return false;
     }
 
@@ -1085,53 +1396,108 @@ async function restoreRegistration(user) {
 
     const currentUser = auth.currentUser;
 
-    if (!currentUser) {
-      return;
-    }
+    if (!currentUser) return;
 
     const savedData = localStorage.getItem(PENDING_REGISTRATION_KEY);
 
-    if (!savedData) {
-      return;
-    }
+    if (!savedData) return;
 
     const pending = JSON.parse(savedData);
 
-    if (currentUser.email.toLowerCase() !== pending.email.toLowerCase()) {
+    if (
+      !currentUser.email ||
+      currentUser.email.toLowerCase() !== pending.email.toLowerCase()
+    ) {
       showMessage(
         "The signed-in email does not match your registration email.",
       );
-
       return;
     }
 
     emailInput.value = currentUser.email;
-
     nameInput.value = pending.fullName;
-
     promoInput.value = pending.promoID;
 
     nameInput.readOnly = true;
-
     emailInput.readOnly = true;
-
     promoInput.readOnly = true;
 
-    if (!currentUser.emailVerified) {
+    const valid = await lookupPromotion();
+
+    if (!valid) return;
+
+    // Check whether this customer already has a registered ticket.
+    const existingQuery = query(
+      collection(db, "registrations"),
+      where("customerId", "==", currentUser.uid),
+      where("promotionId", "==", selectedPromotion.promotionId),
+    );
+
+    const existingSnapshot = await getDocs(existingQuery);
+
+    const alreadyRegistered = existingSnapshot.docs.some(
+      (registration) => registration.data().status === "registered",
+    );
+
+    if (alreadyRegistered) {
+      // Registration is complete. Do not request another OTP.
+      localStorage.removeItem(PENDING_REGISTRATION_KEY);
+
+      registrationSaved = true;
       formLocked = true;
 
-      showMessage("Email not verified. Please check your inbox.");
+      if (otpSection) otpSection.hidden = true;
+      if (otpInput) otpInput.value = "";
 
+      nameInput.value = "";
+      emailInput.value = "";
+      promoInput.value = "";
+      branchSelect.value = "";
+
+      showMessage("You are already registered for this promotion.", true);
+
+      submitBtn.textContent = "Registration Already Completed";
       submitBtn.disabled = true;
 
-      submitBtn.textContent = "Verify Your Email";
+      setTimeout(function () {
+        window.location.href = "customer-ticket.html";
+      }, 1500);
 
       return;
     }
 
-    showMessage("Email verified! Completing your registration...", true);
+    // No completed registration exists. Restore the pending branch.
+    branchSelect.value = pending.branchId || "";
 
-    await saveRegistration(currentUser, pending);
+    const branchIsValid = promotionBranches.some(function (branch) {
+      return branch.id === branchSelect.value;
+    });
+
+    if (!branchIsValid) {
+      formLocked = false;
+      submitBtn.disabled = false;
+      submitBtn.textContent = "Continue";
+
+      showMessage("Please select an available branch to continue.");
+      return;
+    }
+
+    // Only request OTP when registration is genuinely incomplete.
+    // Restore the existing OTP entry without sending another email.
+    promotionOtpVerified = false;
+
+    lockRegistrationForOtp();
+
+    otpSection.hidden = false;
+    otpInput.value = "";
+
+    otpHint.textContent =
+      "Enter the verification code previously sent to your email. If it has expired, request a new code.";
+
+    verifyOtpBtn.disabled = false;
+    verifyOtpBtn.textContent = "Verify Code";
+
+    resendOtpBtn.disabled = otpResendSeconds > 0;
   } catch (error) {
     console.error("Registration restoration error:", error);
 
@@ -1154,101 +1520,60 @@ promoInput.addEventListener("change", async function () {
 registerForm.addEventListener("submit", async function (event) {
   event.preventDefault();
 
-  if (registrationSaved || formLocked) {
+  if (registrationSaved || formLocked || registrationSubmissionInProgress)
     return;
-  }
+
+  registrationSubmissionInProgress = true;
 
   try {
     const fullName = nameInput.value.trim();
-
     const email = emailInput.value.trim().toLowerCase();
-
     const password = passwordInput.value;
-
     const confirmPassword = confirmPasswordInput.value;
 
     if (!fullName) {
       showMessage("Please enter your full name.");
-
       return;
     }
 
     if (!emailInput.checkValidity() || !email) {
       showMessage("Invalid email address.");
-
       return;
     }
 
-    if (password.length < 6) {
-      // Allow an already verified customer to retry registration
-      // without entering their password again.
-      const existingUser = auth.currentUser;
+    let user = auth.currentUser;
 
-      if (
-        existingUser &&
-        existingUser.email &&
-        existingUser.email.toLowerCase() === email
-      ) {
-        await reload(existingUser);
+    // Reuse an account already signed in with this email.
+    const matchingSignedInUser =
+      user && user.email && user.email.toLowerCase() === email;
 
-        const refreshedUser = auth.currentUser;
-
-        if (refreshedUser && refreshedUser.emailVerified) {
-          if (!branchSelect.value) {
-            showMessage("Please select an available branch.");
-            return;
-          }
-
-          savePendingDetails();
-
-          await saveRegistration(refreshedUser, {
-            fullName,
-            email,
-            promoID: promoInput.value.trim().toUpperCase(),
-            branchId: branchSelect.value,
-          });
-
-          return;
-        }
+    if (!matchingSignedInUser) {
+      if (password.length < 6) {
+        showMessage("Password must be at least 6 characters long.");
+        return;
       }
-      showMessage("Password must be at least 6 characters long.");
 
-      return;
-    }
-
-    if (password !== confirmPassword) {
-      showMessage("Your passwords do not match.");
-
-      return;
+      if (password !== confirmPassword) {
+        showMessage("Your passwords do not match.");
+        return;
+      }
     }
 
     submitBtn.disabled = true;
-
     submitBtn.textContent = "Checking Promotion...";
 
-    submitBtn.disabled = true;
-
-    submitBtn.textContent = "Checking Promotion...";
-
-    // Remember the selected branch before looking up the promotion.
-
+    // Remember the branch before looking up the promotion.
     const selectedBranchId = branchSelect.value;
-
-    // Re-check the promotion.
 
     const valid = await lookupPromotion();
 
     if (!valid) {
       updateRegistrationStatus();
-
       return;
     }
 
-    // Restore the selected branch.
-
+    // Restore the customer's branch selection.
     branchSelect.value = selectedBranchId;
-
-    // Confirm that the branch is still available.
 
     if (
       !selectedBranchId ||
@@ -1256,27 +1581,21 @@ registerForm.addEventListener("submit", async function (event) {
         return branch.id === selectedBranchId;
       })
     ) {
-      showMessage("Select a branch.");
-
+      showMessage("Please select an available branch.");
       updateRegistrationStatus();
-
       return;
     }
+
     if (registrationClosed) {
       showMessage("Registration for this promotion has closed.");
-
       updateRegistrationStatus();
-
       return;
     }
 
     savePendingDetails();
 
-    let user = auth.currentUser;
-
-    // REUSE OR CREATE CUSTOMER ACCOUNT
-
-    if (user && user.email && user.email.toLowerCase() === email) {
+    // Reuse the currently signed-in account.
+    if (matchingSignedInUser) {
       await reload(user);
       user = auth.currentUser;
     } else {
@@ -1291,9 +1610,7 @@ registerForm.addEventListener("submit", async function (event) {
           signInError.code === "auth/user-not-found" ||
           signInError.code === "auth/invalid-credential"
         ) {
-          // Try creating the account.
-          // This succeeds if the old account was deleted.
-
+          // Create a new account if the account does not exist.
           try {
             submitBtn.textContent = "Creating Account...";
 
@@ -1307,10 +1624,9 @@ registerForm.addEventListener("submit", async function (event) {
           } catch (createError) {
             if (createError.code === "auth/email-already-in-use") {
               throw new Error(
-                "This email already has an account, but the password is incorrect. Please check the password or reset it.",
+                "This email already has an account. Please sign in using your existing password.",
               );
             }
-
             throw createError;
           }
         } else {
@@ -1319,49 +1635,30 @@ registerForm.addEventListener("submit", async function (event) {
       }
     }
 
-    // CHECK EMAIL VERIFICATION
-
-    await reload(user);
-
-    user = auth.currentUser;
-
-    if (user.emailVerified) {
-      await saveRegistration(user, {
-        fullName,
-
-        email,
-
-        promoID: promoInput.value.trim().toUpperCase(),
-
-        branchId: branchSelect.value,
-      });
-
-      return;
+    if (!user || !user.email || user.email.toLowerCase() !== email) {
+      throw new Error("The signed-in account does not match your email.");
     }
 
-    // SAVE DETAILS AGAIN BEFORE SENDING EMAIL
+    await reload(user);
+    user = auth.currentUser;
+
+    const pending = {
+      fullName,
+      email,
+      promoID: promoInput.value.trim().toUpperCase(),
+      branchId: branchSelect.value,
+    };
 
     savePendingDetails();
 
-    formLocked = true;
+    // If this promotion's OTP was already verified, retry registration.
+    if (promotionOtpVerified) {
+      await saveRegistration(user, pending);
+      return;
+    }
 
-    submitBtn.textContent = "Sending Verification Email...";
-
-    await sendVerificationEmail(user);
-
-    showMessage("Verification email sent. Check your inbox.", true);
-
-    submitBtn.textContent = "Verification Email Sent";
-
-    submitBtn.disabled = true;
-
-    nameInput.readOnly = true;
-
-    emailInput.readOnly = true;
-
-    promoInput.readOnly = true;
-
-    branchSelect.disabled = true;
+    // Otherwise request a new promotion-specific OTP.
+    await requestPromotionOtp(user, pending);
   } catch (error) {
     console.error("Registration error:", error);
 
@@ -1385,8 +1682,12 @@ registerForm.addEventListener("submit", async function (event) {
     showMessage(errorText);
 
     formLocked = false;
+    submitBtn.disabled = false;
+    submitBtn.textContent = "Continue";
 
     updateRegistrationStatus();
+  } finally {
+    registrationSubmissionInProgress = false;
   }
 });
 
@@ -1395,7 +1696,7 @@ registerForm.addEventListener("submit", async function (event) {
 // ==========================================
 
 onAuthStateChanged(auth, async function (user) {
-  if (user) {
+  if (user && !registrationSubmissionInProgress) {
     await restoreRegistration(user);
   }
 });

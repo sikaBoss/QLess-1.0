@@ -9,6 +9,10 @@ import {
 import {
   doc,
   getDoc,
+  collection,
+  getDocs,
+  query,
+  where,
 } from "https://www.gstatic.com/firebasejs/12.6.0/firebase-firestore.js";
 
 const staffLoginForm = document.getElementById("staffLoginForm");
@@ -27,52 +31,79 @@ staffLoginForm.addEventListener("submit", async function (event) {
   loginMessage.style.color = "";
   loginMessage.textContent = "Signing in...";
 
-  try {
-    // Sign in using Firebase authentication.
+  let signedIn = false;
 
+  try {
     const result = await signInWithEmailAndPassword(auth, email, password);
 
     const user = result.user;
-
-    // Refresh the user's verification status.
+    signedIn = true;
 
     await reload(user);
 
-    // Check email verification.
-
     if (!user.emailVerified) {
-      await signOut(auth);
-
       throw new Error(
         "Your email has not been verified. Please check your inbox and click the verification link before signing in.",
       );
     }
 
-    // Check whether this account has a staff profile.
-
     const staffRef = doc(db, "staffProfiles", user.uid);
-
     const staffSnap = await getDoc(staffRef);
 
     if (!staffSnap.exists()) {
-      await signOut(auth);
-
       throw new Error("This account is not registered as QLess staff.");
     }
 
     const staffData = staffSnap.data();
 
-    // Check staff role.
-
     if (staffData.role !== "staff") {
-      await signOut(auth);
-
       throw new Error(
         "You do not have permission to access the staff dashboard.",
       );
     }
 
-    // Login successful.
+    // Reject deactivated staff accounts.
+    // Older profiles without a status are temporarily treated as active.
+
+    if (staffData.status && staffData.status !== "active") {
+      throw new Error(
+        "Your staff account is inactive. Please contact your seller.",
+      );
+    }
+
+    // Check for at least one active assignment.
+
+    const assignmentsRef = collection(
+      db,
+      "staffProfiles",
+      user.uid,
+      "assignments",
+    );
+
+    const activeAssignmentsQuery = query(
+      assignmentsRef,
+      where("active", "==", true),
+    );
+
+    const assignmentsSnap = await getDocs(activeAssignmentsQuery);
+
+    const hasValidAssignment = assignmentsSnap.docs.some(
+      function (assignmentDoc) {
+        const assignment = assignmentDoc.data();
+
+        return (
+          assignment.sellerId === staffData.sellerId &&
+          typeof assignment.promotionId === "string" &&
+          typeof assignment.branchId === "string"
+        );
+      },
+    );
+
+    if (!hasValidAssignment) {
+      throw new Error(
+        "Your account has no active promotion and branch assignments. Please contact your seller.",
+      );
+    }
 
     loginMessage.style.color = "green";
     loginMessage.textContent = "Login successful!";
@@ -80,6 +111,14 @@ staffLoginForm.addEventListener("submit", async function (event) {
     window.location.href = "staff-dashboard.html";
   } catch (error) {
     console.error("Staff login error:", error);
+
+    if (signedIn) {
+      try {
+        await signOut(auth);
+      } catch (signOutError) {
+        console.error("Sign out error:", signOutError);
+      }
+    }
 
     loginMessage.style.color = "red";
 

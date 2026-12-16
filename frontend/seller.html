@@ -43,6 +43,10 @@
             <span class="nav-icon">⌖</span>
             <span>Branches</span>
           </a>
+          <a href="#" class="nav-link" data-page="staff">
+  <span class="nav-icon">♙</span>
+  <span>Staff Management</span>
+</a>
 
           <p class="menu-title secondary-menu-title">MANAGEMENT</p>
 
@@ -110,9 +114,9 @@
                 <p>Here's an overview of your QLess operations.</p>
               </div>
 
-              <a href="staff-register.html" class="primary-btn">
-                + Register Staff
-              </a>
+              <button class="primary-btn" data-page="staff" type="button">
+  + Register Staff
+</button>
             </div>
 
             <div class="stats">
@@ -577,6 +581,113 @@
               <p>No branches added yet.</p>
             </div>
           </section>
+
+<!-- STAFF MANAGEMENT -->
+<section class="page" id="staff">
+
+  <div class="section-heading">
+    <div>
+      <p class="eyebrow">TEAM MANAGEMENT</p>
+      <h2>Staff Management</h2>
+      <p>Create staff accounts and manage their promotion and branch assignments.</p>
+    </div>
+  </div>
+
+  <!-- CREATE / ASSIGN STAFF -->
+  <div class="form-container">
+    <div class="form-heading">
+      <h3 id="staffFormTitle">Register New Staff</h3>
+      <p id="staffFormDescription">
+        Create one account for an employee and select the promotions and branches they will manage.
+      </p>
+    </div>
+
+    <form id="staffForm">
+
+      <div class="form-group">
+        <label for="staffFullName">Staff Full Name</label>
+        <input
+          type="text"
+          id="staffFullName"
+          placeholder="Enter staff full name"
+          required
+        />
+      </div>
+
+      <div class="form-group">
+        <label for="staffEmail">Staff Email Address</label>
+        <input
+          type="email"
+          id="staffEmail"
+          placeholder="Enter staff email"
+          required
+        />
+      </div>
+
+      <div class="form-group" id="staffPasswordGroup">
+        <label for="staffPassword">Temporary Password</label>
+        <input
+          type="password"
+          id="staffPassword"
+          placeholder="Create a temporary password"
+          minlength="6"
+          required
+        />
+        <p class="hint">
+          The staff member can use this password to sign in after verifying their email.
+        </p>
+      </div>
+
+      <div class="form-group">
+        <label>Promotion and Branch Assignments</label>
+
+        <p class="hint">
+          Select the exact promotion and branch combinations this employee will manage.
+          You can select multiple combinations.
+        </p>
+
+        <div id="staffAssignmentOptions">
+          <p>Loading available promotions and branches...</p>
+        </div>
+      </div>
+
+      <p id="staffFormMessage" role="status"></p>
+
+      <div class="form-actions">
+        <button
+          type="submit"
+          class="primary-btn"
+          id="saveStaffBtn"
+        >
+          Create Staff Account
+        </button>
+
+        <button
+          type="button"
+          class="secondary-btn"
+          id="cancelStaffEdit"
+          hidden
+        >
+          Cancel
+        </button>
+      </div>
+
+    </form>
+  </div>
+
+  <!-- STAFF LIST -->
+  <div class="section-heading">
+    <div>
+      <h3>Your Staff Members</h3>
+      <p>View employees, manage assignments and control account access.</p>
+    </div>
+  </div>
+
+  <div id="staffList" class="promotion-list">
+    <p>Loading staff members...</p>
+  </div>
+
+</section>
 
           <!-- ANALYTICS -->
           <section class="page" id="analytics">
@@ -1203,6 +1314,7 @@
 
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script type="module" src="seller.js"></script>
+    <script type="module" src="seller-staff.js"></script>
     <script>
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", function () {

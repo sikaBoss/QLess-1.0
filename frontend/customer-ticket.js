@@ -257,6 +257,13 @@ async function findCustomerRegistration(customer) {
     );
 
     const registrationSnapshot = await getDocs(registrationQuery);
+    console.log("Logged-in customer UID:", customer.uid);
+    console.log("Entered Promo ID:", promoID);
+    console.log("Matching registrations:", registrationSnapshot.size);
+
+    registrationSnapshot.forEach((doc) => {
+      console.log("Registration found:", doc.id, doc.data());
+    });
 
     if (registrationSnapshot.empty) {
       showError(

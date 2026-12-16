@@ -48,18 +48,51 @@
         </div>
       </section>
 
+<!-- WORKING BRANCH SELECTION -->
+<section class="branch-card branch-selector-card">
+  <div class="branch-icon">⌖</div>
+
+  <div class="branch-selector-content">
+    <p class="branch-label">TODAY'S WORKING LOCATION</p>
+
+    <h2>Select Your Branch</h2>
+
+    <p class="branch-description">
+      Choose the branch where you are operating today.
+      You can switch branches whenever necessary.
+    </p>
+
+    <div class="selection-group">
+  <label for="branchSelector">Choose Branch</label>
+  <select id="branchSelector" disabled>
+    <option value="">Loading your assigned branches...</option>
+  </select>
+</div>
+
+<div class="selection-group">
+  <label for="promotionSelector">Choose Promotion</label>
+  <select id="promotionSelector" disabled>
+    <option value="">Select a branch first</option>
+  </select>
+</div>
+
+<p id="branchSelectionMessage" role="status" aria-live="polite"></p>
+  </div>
+</section>
+
+
       <!-- ASSIGNED BRANCH -->
       <section class="branch-card">
         <div class="branch-icon">⌖</div>
 
         <div>
-          <p class="branch-label">YOUR ASSIGNED BRANCH</p>
+          <p class="branch-label">YOUR ASSIGNED PROMOTIONS & BRANCHES</p>
 
           <h2 id="branchName">Loading branch...</h2>
 
           <p class="branch-description">
-            You are managing customer service at this branch.
-          </p>
+  These are the promotions and branches assigned to your account.
+</p>
         </div>
       </section>
 

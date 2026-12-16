@@ -1511,3 +1511,108 @@ button:disabled {
     height: 280px;
   }
 }
+
+
+/* =========================================
+   STAFF MANAGEMENT CARDS
+========================================= */
+
+.staff-member-card {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    padding: 22px 24px;
+    margin-bottom: 16px;
+    background: #ffffff;
+    border: 1px solid #e5eaf2;
+    border-radius: 14px;
+    box-shadow: 0 3px 12px rgba(15, 23, 42, 0.04);
+    transition: border-color 0.2s ease, box-shadow 0.2s ease,
+                transform 0.2s ease;
+}
+
+.staff-member-card:hover {
+    border-color: #bfdbfe;
+    box-shadow: 0 7px 20px rgba(15, 23, 42, 0.07);
+    transform: translateY(-2px);
+}
+
+/* Staff details */
+.staff-member-card > div:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.staff-member-card h3 {
+    margin: 0 0 6px;
+    color: #172554;
+    font-size: 17px;
+    font-weight: 700;
+}
+
+.staff-member-card p {
+    margin: 5px 0;
+    color: #64748b;
+    font-size: 13px;
+    line-height: 1.5;
+}
+
+/* Staff action buttons */
+.staff-member-card .form-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 0;
+    flex-shrink: 0;
+}
+
+.staff-member-card .secondary-btn {
+    min-width: 105px;
+    padding: 10px 16px;
+    border-radius: 9px;
+    font-size: 13px;
+    font-weight: 600;
+    transition: all 0.2s ease;
+}
+
+/* Edit button */
+.staff-member-card .secondary-btn:first-child {
+    background: #eff6ff;
+    color: #2563eb;
+    border: 1px solid #dbeafe;
+}
+
+.staff-member-card .secondary-btn:first-child:hover {
+    background: #dbeafe;
+}
+
+/* Deactivate / Reactivate button */
+.staff-member-card .secondary-btn:last-child {
+    background: #ffffff;
+    color: #475569;
+    border: 1px solid #cbd5e1;
+}
+
+.staff-member-card .secondary-btn:last-child:hover {
+    background: #f1f5f9;
+}
+
+/* Mobile responsiveness */
+@media (max-width: 600px) {
+    .staff-member-card {
+        flex-direction: column;
+        align-items: stretch;
+        gap: 16px;
+        padding: 18px;
+    }
+
+    .staff-member-card .form-actions {
+        width: 100%;
+    }
+
+    .staff-member-card .secondary-btn {
+        flex: 1;
+        min-width: 0;
+    }
+}
