@@ -4029,7 +4029,7 @@ bool createCustomerRegistration(
         json registrationFields = {
             {"customerId", {{"stringValue", registration.customerId}}},
             {"fullName", {{"stringValue", registration.fullName}}},
-            {"email", {{"stringValue", registration.email}}},
+            {"email", {{"stringValue", normalizedRegistrationEmail}}},
             {"promoID", {{"stringValue", registration.promoID}}},
             {"promotionId", {{"stringValue", registration.promotionId}}},
             {"sellerId", {{"stringValue", registration.sellerId}}},

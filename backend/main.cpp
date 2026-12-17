@@ -9,6 +9,7 @@
 #include <sstream>
 #include <cctype>
 #include <algorithm>
+#include <curl/curl.h>
 
 #include "httplib.h"
 #include "firebase_auth.hpp"
@@ -318,6 +319,21 @@ bool isRegistrationCurrentlyOpen(
     reason = "Registration is not open at this time.";
     return false;
 }
+
+
+bool readFirestoreProfile(
+    const std::string &token,
+    const std::string &collection,
+    const std::string &documentId,
+    bool &exists,
+    json &fields);
+
+bool canRegisterForPromotion(
+    const std::string &token,
+    const FirebaseUser &user,
+    const Promotion &promotion,
+    std::string &errorMessage,
+    int &errorStatus);
 
 int main()
 {
@@ -953,6 +969,31 @@ int main()
                         return;
                     }
 
+                    // Step 4A: Prevent sellers and their staff
+                    // from registering for their own promotions.
+
+                    std::string ownershipError;
+                    int ownershipStatus = 403;
+
+                    if (!canRegisterForPromotion(
+                            accessToken,
+                            user,
+                            promotion,
+                            ownershipError,
+                            ownershipStatus))
+                    {
+                        res.status = ownershipStatus;
+
+                        res.set_content(
+                            json{
+                                {"success", false},
+                                {"message", ownershipError}}
+                                .dump(),
+                            "application/json");
+
+                        return;
+                    }
+
                     // Compare promotion codes without case sensitivity.
                     std::string suppliedCode = promoID;
                     std::string storedCode = promotion.promoID;
@@ -1026,9 +1067,8 @@ int main()
                     registration.customerId = user.customerId;
                     registration.fullName = fullName;
                     registration.email = user.email;
-
-                    registration.sellerId = sellerId;
-                    registration.promotionId = promotionId;
+                    registration.sellerId = promotion.sellerId;
+                    registration.promotionId = promotion.promotionId;
                     registration.promoID = promotion.promoID;
                     registration.branchId = branchId;
 
@@ -1244,6 +1284,19 @@ int main()
             {
                 errorStatus = 404;
                 errorMessage = "Promotion could not be found.";
+                return false;
+            }
+
+            // Prevent sellers and their staff from registering
+            // for promotions belonging to their own seller account.
+
+            if (!canRegisterForPromotion(
+                    firestoreToken,
+                    user,
+                    promotion,
+                    errorMessage,
+                    errorStatus))
+            {
                 return false;
             }
 
@@ -1681,3 +1734,241 @@ int main()
     }
     return 0;
 }
+
+    bool readFirestoreProfile(
+        const std::string &token,
+        const std::string &collection,
+        const std::string &documentId,
+        bool &exists,
+        json &fields)
+    {
+        exists = false;
+        fields = json::object();
+
+        if (token.empty() ||
+            documentId.empty() ||
+            documentId.find('/') != std::string::npos ||
+            documentId.find('\\') != std::string::npos ||
+            documentId == "." ||
+            documentId == "..")
+        {
+            return false;
+        }
+
+        const std::string url =
+            "https://firestore.googleapis.com/v1/projects/"
+            "qless-8905c/databases/(default)/documents/" +
+            collection + "/" + documentId;
+
+        CURL *curl = curl_easy_init();
+
+        if (!curl)
+            return false;
+
+        std::string response;
+
+        struct curl_slist *headers = nullptr;
+
+        const std::string authorization =
+            "Authorization: Bearer " + token;
+
+        headers = curl_slist_append(
+            headers,
+            authorization.c_str());
+
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, firestoreWriteCallback);
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &response);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+        curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+        curl_easy_setopt(curl, CURLOPT_CONNECTTIMEOUT, 15L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 30L);
+
+        CURLcode result = curl_easy_perform(curl);
+
+        long httpStatus = 0;
+
+        curl_easy_getinfo(
+            curl,
+            CURLINFO_RESPONSE_CODE,
+            &httpStatus);
+
+        curl_slist_free_all(headers);
+        curl_easy_cleanup(curl);
+
+        if (result != CURLE_OK)
+        {
+            std::cerr << "Firestore profile request failed: "
+                      << curl_easy_strerror(result) << std::endl;
+            return false;
+        }
+
+        // A missing profile is a valid result.
+        if (httpStatus == 404)
+        {
+            exists = false;
+            return true;
+        }
+
+        if (httpStatus != 200)
+        {
+            std::cerr << "Firestore profile request returned HTTP "
+                      << httpStatus << ": "
+                      << response << std::endl;
+            return false;
+        }
+
+        try
+        {
+            json data = json::parse(response);
+
+            if (!data.contains("fields") ||
+                !data["fields"].is_object())
+            {
+                return false;
+            }
+
+            fields = data["fields"];
+            exists = true;
+
+            return true;
+        }
+        catch (const std::exception &error)
+        {
+            std::cerr << "Could not read Firestore profile: "
+                      << error.what() << std::endl;
+            return false;
+        }
+    }
+
+    bool canRegisterForPromotion(
+        const std::string &token,
+        const FirebaseUser &user,
+        const Promotion &promotion,
+        std::string &errorMessage,
+        int &errorStatus)
+    {
+        errorMessage.clear();
+        errorStatus = 403;
+
+        bool sellerExists = false;
+        bool staffExists = false;
+
+        json sellerFields;
+        json staffFields;
+
+        // Check seller profile.
+        if (!readFirestoreProfile(
+                token, "sellers", user.customerId,
+                sellerExists, sellerFields))
+        {
+            errorStatus = 503;
+            errorMessage = "Could not verify your account. Please try again.";
+            return false;
+        }
+
+        // Check staff profile.
+        if (!readFirestoreProfile(
+                token, "staffProfiles", user.customerId,
+                staffExists, staffFields))
+        {
+            errorStatus = 503;
+            errorMessage = "Could not verify your account. Please try again.";
+            return false;
+        }
+
+        // An account should not have both profiles.
+        if (sellerExists && staffExists)
+        {
+            errorMessage = "Your account profile could not be verified.";
+            return false;
+        }
+
+        // SELLER CHECK
+        if (sellerExists)
+        {
+            if (!sellerFields.contains("role") ||
+                !sellerFields["role"].is_object() ||
+                !sellerFields["role"].contains("stringValue") ||
+                !sellerFields["role"]["stringValue"].is_string() ||
+                sellerFields["role"]["stringValue"] != "seller")
+            {
+                errorMessage = "Your seller account could not be verified.";
+                return false;
+            }
+
+            if (user.customerId == promotion.sellerId)
+            {
+                errorMessage = "You cannot register for your own promotion.";
+                return false;
+            }
+
+            return true;
+        }
+
+        // STAFF CHECK
+        if (staffExists)
+        {
+            if (!staffFields.contains("role") ||
+                !staffFields["role"].is_object() ||
+                !staffFields["role"].contains("stringValue") ||
+                !staffFields["role"]["stringValue"].is_string() ||
+                staffFields["role"]["stringValue"] != "staff" ||
+                !staffFields.contains("sellerId") ||
+                !staffFields["sellerId"].is_object() ||
+                !staffFields["sellerId"].contains("stringValue") ||
+                !staffFields["sellerId"]["stringValue"].is_string())
+            {
+                errorMessage = "Your staff account could not be verified.";
+                return false;
+            }
+
+            // Deactivated staff can register as ordinary customers.
+            // Only active staff are restricted from their employer's promotions.
+            if (!staffFields.contains("status") ||
+                !staffFields["status"].is_object() ||
+                !staffFields["status"].contains("stringValue") ||
+                !staffFields["status"]["stringValue"].is_string())
+            {
+                errorMessage = "Your staff account could not be verified.";
+                return false;
+            }
+
+            const std::string staffStatus =
+                staffFields["status"]["stringValue"].get<std::string>();
+
+            if (staffStatus == "inactive")
+            {
+                return true;
+            }
+
+            if (staffStatus != "active")
+            {
+                errorMessage = "Your staff account status could not be verified.";
+                return false;
+            }
+            const std::string employerSellerId =
+                staffFields["sellerId"]["stringValue"].get<std::string>();
+
+            if (employerSellerId.empty())
+            {
+                errorMessage = "Your staff account could not be verified.";
+                return false;
+            }
+
+            if (employerSellerId == promotion.sellerId)
+            {
+                errorMessage =
+                    "You cannot register for a promotion belonging to your employer.";
+                return false;
+            }
+
+            return true;
+        }
+
+        // Ordinary customer.
+        return true;
+    }
+
+

@@ -10,6 +10,12 @@
 #include "json.hpp"
 
 using json = nlohmann::json;
+// Receives HTTP responses from Firestore.
+size_t firestoreWriteCallback(
+    void *contents,
+    size_t size,
+    size_t count,
+    void *userData);
 
 // Tests whether the backend can access Firestore.
 bool testFirestoreConnection();
