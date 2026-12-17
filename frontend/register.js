@@ -128,14 +128,24 @@ const PENDING_REGISTRATION_KEY = "qlessPendingRegistration";
 // DISPLAY MESSAGES
 // ==========================================
 
+let progressMessageActive = false;
+
 function showMessage(text, success = false) {
   message.hidden = false;
-
   message.textContent = text;
-
   message.style.color = success ? "green" : "red";
 }
 
+function showProgressMessage(text) {
+  progressMessageActive = true;
+  message.hidden = false;
+  message.textContent = text;
+  message.style.color = "#2563eb";
+}
+
+function clearProgressMessage() {
+  progressMessageActive = false;
+}
 // ==========================================
 // DATE AND TIME HELPERS
 // ==========================================
@@ -471,7 +481,12 @@ function updateRegistrationStatus() {
 
   // Update registration button.
 
-  if (!formLocked && !registrationSaved) {
+  if (
+    !formLocked &&
+    !registrationSaved &&
+    !registrationSubmissionInProgress &&
+    !otpActionInProgress
+  ) {
     submitBtn.disabled = !result.open;
 
     submitBtn.textContent = result.open ? "Register" : "Registration Closed";
@@ -793,7 +808,7 @@ async function lookupPromotion() {
       return false;
     }
 
-    if(availability){
+    if (availability && !progressMessageActive) {
       showMessage("Valid Promo ID! Select your preferred branch.", true);
     }
     return true;
@@ -939,6 +954,8 @@ async function requestPromotionOtp(user, pending) {
   verifyOtpBtn.disabled = true;
   resendOtpBtn.disabled = true;
 
+  showProgressMessage("Sending verification code...");
+
   try {
     const idToken = await user.getIdToken(true);
 
@@ -989,6 +1006,8 @@ async function requestPromotionOtp(user, pending) {
     // The customer has already verified this promotion.
     if (response.ok && result.alreadyVerified === true) {
       promotionOtpVerified = true;
+      clearProgressMessage();
+
       otpSection.hidden = true;
 
       showMessage("Email already verified. Completing registration...", true);
@@ -1005,6 +1024,7 @@ async function requestPromotionOtp(user, pending) {
 
       startOtpResendCountdown(result.resendAfterSeconds || 60);
 
+      clearProgressMessage();
       showMessage(
         result.message || "Please wait before requesting another code.",
       );
@@ -1029,8 +1049,10 @@ async function requestPromotionOtp(user, pending) {
 
     startOtpResendCountdown(result.resendAfterSeconds || 60);
 
+    clearProgressMessage();
+
     showMessage(
-      result.message || "Verification code sent to your email.",
+      "Verification code sent! Check your email for the six-digit code.",
       true,
     );
 
@@ -1039,6 +1061,7 @@ async function requestPromotionOtp(user, pending) {
     console.error("OTP request error:", error);
 
     showMessage(error.message || "Could not send your verification code.");
+    clearProgressMessage();
 
     // The OTP request failed. Allow the customer to correct their details.
 formLocked = false;
@@ -1106,6 +1129,8 @@ async function verifyPromotionOtp() {
   resendOtpBtn.disabled = true;
   verifyOtpBtn.textContent = "Verifying...";
 
+  showProgressMessage("Verifying your code...");
+
   try {
     const idToken = await user.getIdToken(true);
 
@@ -1145,10 +1170,7 @@ async function verifyPromotionOtp() {
       otpResendInterval = null;
     }
 
-    showMessage(
-      "Email verified successfully. Completing registration...",
-      true,
-    );
+    showProgressMessage("Email verified! Completing your registration...");
 
     const pending = {
       fullName: nameInput.value.trim(),
@@ -1162,6 +1184,7 @@ async function verifyPromotionOtp() {
     await saveRegistration(user, pending);
   } catch (error) {
     console.error("OTP verification error:", error);
+    clearProgressMessage();
     showMessage(error.message || "Could not verify your code.");
   } finally {
     otpActionInProgress = false;
@@ -1361,6 +1384,8 @@ async function saveRegistration(user, pending) {
     submitBtn.disabled = true;
     submitBtn.textContent = "Saving Registration...";
 
+    showProgressMessage("Completing your registration...");
+
     const idToken = await user.getIdToken();
 
     const response = await fetch(`${BACKEND_URL}/api/registrations/create`, {
@@ -1422,6 +1447,7 @@ async function saveRegistration(user, pending) {
     localStorage.removeItem(PENDING_REGISTRATION_KEY);
 
     showMessage("Registration successful.", true);
+    clearProgressMessage();
 
     console.log("Registration ID:", result.registrationId);
     console.log("Customer UID:", user.uid);
@@ -1436,8 +1462,10 @@ async function saveRegistration(user, pending) {
     return true;
   } catch (error) {
     console.error("Registration error:", error);
+    clearProgressMessage();
 
     showMessage("Could not save registration: " + error.message);
+    clearProgressMessage();
 
     formLocked = false;
     submitBtn.disabled = false;
@@ -1626,6 +1654,8 @@ registerForm.addEventListener("submit", async function (event) {
     submitBtn.disabled = true;
     submitBtn.textContent = "Checking Promotion...";
 
+    showProgressMessage("Checking promotion...");
+
     // Remember the branch before looking up the promotion.
     const selectedBranchId = branchSelect.value;
 
@@ -1665,6 +1695,7 @@ registerForm.addEventListener("submit", async function (event) {
     } else {
       try {
         submitBtn.textContent = "Signing In...";
+        showProgressMessage("Signing in to your account...");
 
         const result = await signInWithEmailAndPassword(auth, email, password);
 
@@ -1677,6 +1708,7 @@ registerForm.addEventListener("submit", async function (event) {
           // Create a new account if the account does not exist.
           try {
             submitBtn.textContent = "Creating Account...";
+            showProgressMessage("Creating your account...");
 
             const result = await createUserWithEmailAndPassword(
               auth,
@@ -1743,6 +1775,7 @@ registerForm.addEventListener("submit", async function (event) {
       errorText = "Invalid email address.";
     }
 
+    clearProgressMessage();
     showMessage(errorText);
 
     formLocked = false;
