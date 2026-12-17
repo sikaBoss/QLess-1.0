@@ -525,13 +525,47 @@ int main()
                     TicketAssignment assignment{};
                     bool assignmentExists = false;
 
-                    if (!loadTicketAssignment(
-                            accessToken,
-                            registration.sellerId,
-                            registration.promotionId,
-                            registrationId,
-                            assignment,
-                            assignmentExists))
+                    std::cout << "\n========== TICKET LOOKUP DEBUG ==========" << std::endl;
+
+                    std::cout << "Requested registration ID: "
+                              << registrationId << std::endl;
+
+                    std::cout << "Seller ID: "
+                              << registration.sellerId << std::endl;
+
+                    std::cout << "Promotion ID: "
+                              << registration.promotionId << std::endl;
+
+                    std::cout << "Customer ID: "
+                              << registration.customerId << std::endl;
+
+                    bool assignmentLoaded = loadTicketAssignment(
+                        accessToken,
+                        registration.sellerId,
+                        registration.promotionId,
+                        registrationId,
+                        assignment,
+                        assignmentExists);
+
+                    std::cout << "Assignment lookup successful: "
+                              << (assignmentLoaded ? "YES" : "NO") << std::endl;
+
+                    std::cout << "Assignment exists: "
+                              << (assignmentExists ? "YES" : "NO") << std::endl;
+
+                    if (assignmentExists)
+                    {
+                        std::cout << "Found registration ID: "
+                                  << assignment.registrationId << std::endl;
+
+                        std::cout << "Found ticket number: "
+                                  << assignment.ticketNumber << std::endl;
+                    }
+
+                    std::cout << "========== END TICKET LOOKUP DEBUG ==========\n"
+                              << std::endl;
+
+                    if (!assignmentLoaded)
                     {
                         res.status = 500;
                         res.set_content(

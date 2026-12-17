@@ -1027,7 +1027,20 @@ bool loadPromotionTicketAssignments(
             assignment.registrationId =
                 documentName.substr(lastSlash + 1);
 
-            readString("registrationId", assignment.registrationId);
+            // Read the stored registration ID separately for validation.
+            std::string storedRegistrationId;
+
+            readString("registrationId", storedRegistrationId);
+
+            if (!storedRegistrationId.empty() &&
+                storedRegistrationId != assignment.registrationId)
+            {
+                std::cerr << "Registration ID mismatch in ticket assignment."
+                          << std::endl;
+
+                return false;
+            }
+
             readString("customerId", assignment.customerId);
             readString("ticketNumber", assignment.ticketNumber);
             readString("branchId", assignment.branchId);

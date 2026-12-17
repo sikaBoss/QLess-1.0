@@ -113,12 +113,46 @@ bool runPromotionSchedulerWithLock(
               << branchResults.size()
               << std::endl;
 
+    for (const auto &r : registrations)
+    {
+        std::cout << "[REGISTRATION] ID: "
+                  << r.registrationId
+                  << " | Customer: "
+                  << r.customerId
+                  << " | Branch: "
+                  << r.branchId
+                  << std::endl;
+    }
+
+    for (const auto &a : assignments)
+    {
+        std::cout << "[EXISTING ASSIGNMENT] ID: "
+                  << a.registrationId
+                  << " | Customer: "
+                  << a.customerId
+                  << " | Branch: "
+                  << a.branchId
+                  << " | Ticket: "
+                  << a.ticketNumber
+                  << std::endl;
+    }
+
     // Step 6: Save newly generated ticket assignments.
     for (BranchScheduleResult &branchResult : branchResults)
     {
         for (TicketAssignment &assignment : branchResult.assignments)
         {
             // Existing assignments already have ticket numbers.
+            std::cout
+                << "[SCHEDULER] Registration ID: "
+                << assignment.registrationId
+                << " | Customer ID: "
+                << assignment.customerId
+                << " | Ticket: "
+                << (assignment.ticketNumber.empty()
+                        ? "NOT ASSIGNED"
+                        : assignment.ticketNumber)
+                << std::endl;
             if (!assignment.ticketNumber.empty())
                 continue;
 
