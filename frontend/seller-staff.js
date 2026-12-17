@@ -44,6 +44,30 @@ const saveStaffBtn = document.getElementById("saveStaffBtn");
 const cancelStaffEdit = document.getElementById("cancelStaffEdit");
 
 // --------------------------------------------------
+// PASSWORD VISIBILITY
+// --------------------------------------------------
+
+document.querySelectorAll(".toggle-password").forEach((button) => {
+  button.addEventListener("click", () => {
+    const passwordId = button.dataset.password;
+    const passwordInput = document.getElementById(passwordId);
+
+    if (!passwordInput) return;
+
+    const isHidden = passwordInput.type === "password";
+
+    passwordInput.type = isHidden ? "text" : "password";
+
+    button.setAttribute(
+      "aria-label",
+      isHidden ? "Hide password" : "Show password",
+    );
+
+    button.setAttribute("aria-pressed", String(isHidden));
+  });
+});
+
+// --------------------------------------------------
 // STATE
 // --------------------------------------------------
 

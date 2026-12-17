@@ -1038,7 +1038,9 @@ button:disabled {
   }
 }
 
-/* Password visibility toggle */
+/* =========================================
+   PASSWORD VISIBILITY TOGGLE
+========================================= */
 
 .password-wrapper {
   position: relative;
@@ -1047,27 +1049,49 @@ button:disabled {
 
 .password-wrapper input {
   width: 100%;
-  padding-right: 48px;
+  padding-right: 48px !important;
 }
 
-.toggle-password {
+.password-wrapper .toggle-password {
   position: absolute;
   right: 12px;
   top: 50%;
   transform: translateY(-50%);
-  width: 30px;
-  height: 30px;
-  border: none;
-  background: transparent;
-  cursor: pointer;
+
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #64748b;
+
+  width: 30px;
+  height: 30px;
+  min-height: 30px;
+  margin: 0;
   padding: 4px;
+
+  background: transparent;
+  border: none;
+  border-radius: 5px;
+
+  color: #64748b;
+  cursor: pointer;
 }
 
-.toggle-password svg {
+.password-wrapper .toggle-password:hover {
+  background: transparent;
+  color: var(--primary);
+}
+
+.password-wrapper .toggle-password:active {
+  transform: translateY(-50%);
+  background: transparent;
+}
+
+.password-wrapper .toggle-password:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.password-wrapper .toggle-password svg {
   width: 21px;
   height: 21px;
   fill: none;
@@ -1075,10 +1099,6 @@ button:disabled {
   stroke-width: 1.8;
   stroke-linecap: round;
   stroke-linejoin: round;
-}
-
-.toggle-password:hover {
-  color: #2563eb;
 }
 
 /* =====================================
