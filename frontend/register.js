@@ -53,6 +53,7 @@ const otpInput = document.getElementById("otpInput");
 const otpHint = document.getElementById("otpHint");
 const verifyOtpBtn = document.getElementById("verifyOtpBtn");
 const resendOtpBtn = document.getElementById("resendOtpBtn");
+const changeDetailsBtn = document.getElementById("changeDetailsBtn");
 
 // ==========================================
 // PASSWORD VISIBILITY TOGGLE
@@ -940,7 +941,63 @@ function lockRegistrationForOtp() {
   otpInput.focus();
 }
 
+function unlockRegistrationForEditing() {
+  // Do not allow changes while another operation is running.
+  if (
+    otpActionInProgress ||
+    registrationSubmissionInProgress ||
+    registrationSaveInProgress ||
+    registrationSaved
+  ) {
+    return;
+  }
 
+  // Remove the saved pending registration from this browser.
+  localStorage.removeItem(PENDING_REGISTRATION_KEY);
+
+  // Reset OTP verification state.
+  promotionOtpVerified = false;
+  formLocked = false;
+  otpInput.value = "";
+  otpSection.hidden = true;
+
+  // Unlock customer details.
+  nameInput.readOnly = false;
+  emailInput.readOnly = false;
+  promoInput.readOnly = false;
+
+  // Reset resend countdown.
+  if (otpResendInterval) {
+    clearInterval(otpResendInterval);
+    otpResendInterval = null;
+  }
+
+  otpResendSeconds = 0;
+
+  resendOtpBtn.disabled = true;
+  resendOtpBtn.textContent = "Resend Code (60s)";
+
+  verifyOtpBtn.disabled = true;
+  verifyOtpBtn.textContent = "Verify Code";
+
+  // Restore the registration button.
+  submitBtn.disabled = false;
+  submitBtn.textContent = "Register";
+
+  // Clear any previous progress message.
+  clearProgressMessage();
+
+  showMessage(
+    "You can now edit your registration details. Submit again to continue.",
+  );
+
+  // Recheck the promotion and registration availability.
+  updateRegistrationStatus();
+
+  nameInput.focus();
+}
+
+changeDetailsBtn.addEventListener("click", unlockRegistrationForEditing);
 
 async function requestPromotionOtp(user, pending) {
   if (otpActionInProgress) return false;
@@ -1052,7 +1109,7 @@ async function requestPromotionOtp(user, pending) {
     clearProgressMessage();
 
     showMessage(
-      "Verification code sent! Check your email for the six-digit code.",
+      "Verification code sent! Check your inbox, Spam or Junk folder for the six-digit code.",
       true,
     );
 
